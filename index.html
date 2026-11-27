@@ -1947,6 +1947,23 @@ body.mp-on .header-actions { gap: 4px; flex: none; }
 .mp-tb-order { flex: none; }
 .mp-endturn { flex: 1 1 100%; justify-content: center; }
 .cls-tag { display: inline-block; font-family: var(--fonte-titulo); font-style: normal; font-size: 0.68rem; letter-spacing: 0.06em; text-transform: uppercase; color: #f6ecd2; background: var(--rubrica, #9a2616); padding: 0.05rem 0.4rem; margin-right: 0.3rem; vertical-align: 1px; }
+/* jogos salvos */
+.sv-box { width: 100%; text-align: left; margin-top: 0.6rem; border-top: 1px solid rgba(42,29,18,0.25); padding-top: 0.5rem; }
+.sv-box .cfg-h, .sv-box .cfg-p { text-align: center; }
+.sv-list { display: flex; flex-direction: column; gap: 0.35rem; margin: 0.5rem 0; }
+.sv-row { display: flex; align-items: center; gap: 0.5rem; padding: 0.45rem 0.55rem; border: 1px solid rgba(42,29,18,0.25); background: rgba(255,250,235,0.6); }
+.sv-row.armed { border-color: #3fae4a; box-shadow: inset 0 0 0 1px rgba(63,174,74,0.5); }
+.sv-light { width: 12px; height: 12px; border-radius: 50%; flex: none; background: rgba(42,29,18,0.18); border: 1px solid rgba(42,29,18,0.35); display: inline-block; vertical-align: -1px; }
+.sv-row.armed .sv-light, .sv-light.on { background: radial-gradient(circle at 35% 35%, #9cf59f, #2f9a39); border-color: #1c5e24; box-shadow: 0 0 8px 2px rgba(63,209,79,0.8); }
+.sv-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.sv-name { font-family: var(--fonte-titulo); color: var(--rubrica); font-size: 0.88rem; }
+.sv-tag { font-family: var(--fonte-narrativa); font-size: 0.68rem; color: #f6ecd2; background: #3f6ea6; padding: 0 0.3rem; text-transform: uppercase; letter-spacing: 0.05em; }
+.sv-desc { font-size: 0.8rem; font-style: italic; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sv-btns { display: flex; gap: 0.25rem; flex: none; }
+.sv-b { font: inherit; font-size: 0.78rem; font-style: italic; color: var(--rubrica); background: rgba(255,250,235,0.9); border: 1px solid rgba(154,38,22,0.45); border-radius: 999px; padding: 0.2rem 0.55rem; min-height: 32px; cursor: pointer; }
+.sv-row.armed [data-sv-load] { color: #1c5e24; border-color: #3fae4a; }
+.sv-del { min-width: 32px; padding: 0.2rem; font-style: normal; }
+.roll-wait { text-align: center; font-size: 0.9rem; }
 </style>
 </head>
 <body>
@@ -13438,7 +13455,7 @@ async function mpJoin(codeRaw, name) {
     mpEnterRoom();
     mpSystem(`Você entrou na sala <strong>${code}</strong>.`);
   });
-  conn.on('data', mpGuestMsg);
+  conn.on('data', (m) => mpGuestMsg(m));
   conn.on('close', mpHostGone);
 }
 function mpHostGone() {
@@ -13475,7 +13492,7 @@ function mpApply(m) {
 // ---------- estado: o anfitrião transmite, os convidados espelham ----------
 function mpSnapshot() {
   const g = $('#modal-generic');
-  const modal = g && g.classList.contains('open') && !g.querySelector('#mp-joinform, .mp-codebox') ? { open: true, title: $('#generic-modal-title').textContent, html: $('#generic-modal-body').innerHTML, locked: g.dataset.locked || '' } : { open: false };
+  const modal = g && g.classList.contains('open') && !g.querySelector('#mp-joinform, .mp-codebox, .cfg-box, .mp-menu, .sv-box') ? { open: true, title: $('#generic-modal-title').textContent, html: $('#generic-modal-body').innerHTML, locked: g.dataset.locked || '' } : { open: false };
   return { t: 'state', s: State._snapshot(), owners: MP.owners, roster: MP.roster, modal, turn: MP.turn || null };
 }
 function mpBroadcast() { if (!mpHost() || !MP.conns.size) { mpRoster(); return; } const m = mpSnapshot(); MP.conns.forEach(c => { try { c.open && c.send(m); } catch (_) {} }); mpRoster(); }
@@ -13586,7 +13603,7 @@ document.addEventListener('click', (e) => {
   if (!mpOn() || MP.remote) return;
   const el = e.target.closest('button, a, [data-action], [data-loc], [data-travel], [role="button"], .choice-btn'); if (!el) return;
   const zone = mpZoneOf(el); if (!zone) return;
-  if (el.closest('#mp-panel, .mp-codebox')) return;
+  if (el.closest('#mp-panel, .mp-codebox, .cfg-box, .mp-menu, .sv-box')) return;
   if (mpHost()) { if (!mpCanAct('host')) { e.preventDefault(); e.stopImmediatePropagation(); return; } if (!mpSpend(el)) { e.preventDefault(); e.stopImmediatePropagation(); showToast('Suas 3 ações acabaram. Toque em Encerrar turno.', 'info', 2200); return; } mpApplyTurn(); mpBroadcastSoon(); return; }
   e.preventDefault(); e.stopImmediatePropagation();
   const o = mpOwnerOfTurn(); if (o && o !== MP.myId) { mpCanAct(MP.myId); return; }
@@ -14115,7 +14132,7 @@ function saveSettings() { try { localStorage.setItem('rpg-settings', JSON.string
   const cfg = $('#tp-config'), help = $('#tp-howto');
   if (cfg) cfg.innerHTML = pimg('cfg-engrenagem', 'tp-mini-ic') || '⚙';
   if (help) help.innerHTML = pimg('cfg-ajuda', 'tp-mini-ic') || '?';
-  cfg?.addEventListener('click', openSettings);
+  cfg?.addEventListener('click', () => openSettings());
   const mpb = $('#tp-mp'); if (mpb && SD('cfg-online')) mpb.innerHTML = `${pimg('cfg-online', 'mp-bico')}<span>Multiplayer Online</span>`;
 })();
 
@@ -14431,6 +14448,202 @@ function hideForeignClassActs() {
 }
 const _clsRenderAll = renderAll;
 renderAll = function () { const r = _clsRenderAll.apply(this, arguments); try { hideForeignClassActs(); } catch (_) {} return r; };
+
+// ============================================================
+// PARTE 39: ESPAÇOS DE JOGO SALVO, DADOS NA MÃO DE QUEM AGE
+// E PÁGINAS DE HISTÓRIA PARA TODOS
+// - Cinco espaços de jogo salvo, para partidas sozinho e online.
+//   Carregar só "prepara" o jogo (luz verde no espaço); ele começa
+//   em "Continuar aventura" ou em "Criar sala". Sem nada preparado,
+//   criar uma sala começa uma crônica nova.
+// - Numa sala online, quem rola os dados é o celular do jogador
+//   que está agindo; os outros assistem à rolagem.
+// - As páginas de história (capítulos) aparecem para todos.
+// ============================================================
+const SV_SLOTS = 5;
+const svKey = (n) => `vallis-slot-${n}`;
+function svRead(n) { try { return JSON.parse(localStorage.getItem(svKey(n)) || 'null'); } catch (_) { return null; } }
+function svArmed() { const n = +(sessionStorage.getItem('vallis-armed') || 0); return n && svRead(n) ? n : 0; }
+function svSetArmed(n) { try { n ? sessionStorage.setItem('vallis-armed', n) : sessionStorage.removeItem('vallis-armed'); } catch (_) {} }
+function svWrite(n) {
+  if (!State.party.length) { showToast('Não há aventura em andamento para salvar.', 'warning'); return false; }
+  const snap = State._snapshot();
+  if (typeof mpOn === 'function' && mpOn()) {   // guarda quem jogava cada herói, para cada um reencontrar o seu
+    const names = {}; State.party.forEach(c => { const o = MP.owners[c.id] || 'host'; const r = MP.roster.find(x => x.id === o); if (r) names[c.id] = r.name; });
+    snap.campaign = { ...snap.campaign, mpNames: names };
+  }
+  const meta = { heroes: State.party.map(c => c.name), cap: 'Cap. ' + currentQuest().cap, day: State.campaign.worldDay, online: typeof mpOn === 'function' && mpOn(), at: Date.now() };
+  try { localStorage.setItem(svKey(n), JSON.stringify({ meta, snap })); return true; }
+  catch (e) { showToast('Sem espaço no navegador para este jogo salvo. Apague outro espaço.', 'error', 4500); return false; }
+}
+function svLoadInto(n) {
+  const s = svRead(n); if (!s) return false;
+  hydrateState(s.snap); rebuildLogDOM(); svSetArmed(0);
+  if (typeof scheduleSave === 'function') scheduleSave();
+  return true;
+}
+function svFmt(t) { const d = new Date(t); return d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); }
+function svSectionHTML() {
+  const armed = svArmed(); const canSave = State.party.length && !(typeof mpGuest === 'function' && mpGuest());
+  const rows = Array.from({ length: SV_SLOTS }, (_, i) => {
+    const n = i + 1, s = svRead(n), m = s?.meta;
+    return `<div class="sv-row ${armed === n ? 'armed' : ''}">
+      <span class="sv-light" title="${armed === n ? 'Carregado' : ''}"></span>
+      <div class="sv-info"><span class="sv-name">Espaço ${n}${m?.online ? ' <span class="sv-tag">online</span>' : ''}</span>
+        <span class="sv-desc">${m ? `${esc(m.heroes.join(', '))} · ${esc(m.cap)} · ${svFmt(m.at)}` : '<em>vazio</em>'}</span></div>
+      <div class="sv-btns">
+        ${canSave ? `<button type="button" class="sv-b" data-sv-save="${n}">Salvar</button>` : ''}
+        ${m ? `<button type="button" class="sv-b" data-sv-load="${n}">${armed === n ? 'Carregado' : 'Carregar'}</button><button type="button" class="sv-b sv-del" data-sv-del="${n}" aria-label="Apagar espaço ${n}">×</button>` : ''}
+      </div></div>`;
+  }).join('');
+  return `<div class="sv-box"><h3 class="cfg-h">Jogos salvos</h3>
+    <p class="cfg-p">Carregar só prepara o jogo: a luz verde mostra qual está pronto. Depois toque em <em>Continuar aventura</em> ou em <em>Criar sala</em>. Sem nada carregado, uma sala nova começa uma crônica nova.</p>
+    <div class="sv-list">${rows}</div></div>`;
+}
+function svWire() {
+  const box = document.querySelector('.sv-box'); if (!box) return;
+  const redraw = () => { box.outerHTML = svSectionHTML(); svWire(); svTitleState(); };
+  box.querySelectorAll('[data-sv-save]').forEach(b => b.onclick = () => { const n = +b.dataset.svSave; if (svRead(n) && !confirm(`Substituir o jogo salvo no espaço ${n}?`)) return; if (svWrite(n)) { showToast(`Jogo salvo no espaço ${n}.`, 'success', 1800); redraw(); } });
+  box.querySelectorAll('[data-sv-load]').forEach(b => b.onclick = () => { const n = +b.dataset.svLoad; svSetArmed(svArmed() === n ? 0 : n); redraw(); });
+  box.querySelectorAll('[data-sv-del]').forEach(b => b.onclick = () => { const n = +b.dataset.svDel; if (!confirm(`Apagar o jogo salvo no espaço ${n}? Não dá para desfazer.`)) return; localStorage.removeItem(svKey(n)); if (svArmed() === n) svSetArmed(0); redraw(); });
+}
+const _svOpenSettings = openSettings;
+openSettings = function () {
+  _svOpenSettings();
+  const ok = $('#cfg-ok'); if (ok) ok.insertAdjacentHTML('beforebegin', svSectionHTML());
+  svWire();
+};
+// a capa mostra o jogo preparado no botão de continuar
+function svTitleState() {
+  const n = svArmed(); const b = $('#tp-continue'); if (!b) return;
+  if (n) { const m = svRead(n).meta; b.classList.remove('hidden'); b.innerHTML = `<span class="sv-light on"></span> Continuar: ${esc(m.heroes.join(', '))} (espaço ${n})`; }
+}
+const _svShowTitle = showTitlePage;
+showTitlePage = function () { const r = _svShowTitle.apply(this, arguments); svTitleState(); return r; };
+document.getElementById('tp-continue')?.addEventListener('click', (e) => {
+  const n = svArmed(); if (!n) return;
+  e.stopImmediatePropagation(); svLoadInto(n); hideTitlePage(); renderAll(); resumeCombatIfNeeded();
+}, true);
+// criar sala: com um jogo preparado, ele vira a partida da sala; sem nada, a crônica é nova
+mpStartHostFlow = async function () {
+  const n = svArmed();
+  if (n) { svLoadInto(n); hideTitlePage(); renderAll(); await mpHostStart(); return; }
+  MP.pendingHost = true; State.party = []; hideTitlePage(); openCreation('new');
+};
+setTimeout(svTitleState, 0);
+
+// ---------- quem voltou à sala reencontra o próprio herói ----------
+const _svHostMsg = mpHostMsg;
+mpHostMsg = function (conn, m) {
+  if (m && m.t === 'hello') {
+    const names = State.campaign.mpNames || {}; const name = String(m.name || '').trim().toLowerCase();
+    const hero = State.party.find(c => (names[c.id] || '').toLowerCase() === name && (!MP.owners[c.id] || MP.owners[c.id] === 'host'));
+    if (hero && !m.heroId) m = { ...m, heroId: hero.id };
+  }
+  if (m && m.t === 'rolled') return svRemoteRolled(conn.peer, m.vals);
+  if (m && m.t === 'rollok') return svRemoteDone(conn.peer, true);
+  if (m && m.t === 'rollcancel') return svRemoteDone(conn.peer, false);
+  return _svHostMsg(conn, m);
+};
+// os nomes do anfitrião também ficam guardados
+const _svHostStart = mpHostStart;
+mpHostStart = async function () { const r = await _svHostStart.apply(this, arguments); const names = State.campaign.mpNames || {}; State.party.forEach(c => { if (!names[c.id] || names[c.id] === MP.name) MP.owners[c.id] = 'host'; }); return r; };
+
+// ---------- dados na mão de quem age ----------
+function mpActor() {
+  const o = mpOwnerOfTurn(); if (o) return o;
+  const ch = activeChar(); return ch ? (MP.owners[ch.id] || 'host') : 'host';
+}
+const svSafe = (o) => ({ title: o.title, intro: o.intro || '', dice: o.dice, cancelable: o.cancelable !== false, doneLabel: o.doneLabel || 'Continuar', auto: !!o.auto });
+function svSendAll(msg, except) { MP.conns.forEach((c, id) => { if (id !== except) { try { c.send(msg); } catch (_) {} } }); }
+const _svOpenRoll = openRoll;
+openRoll = function (opts) {
+  if (!mpHost() || opts.free || !MP.conns.size) return _svOpenRoll(opts);
+  const actor = mpActor(); const who = State.party.find(c => (MP.owners[c.id] || 'host') === actor)?.name || 'Outro jogador';
+  if (actor === 'host' || !MP.conns.has(actor)) {   // o anfitrião rola; os outros assistem
+    MP.rollSpect = true; svSendAll({ t: 'roll', spect: true, who: MP.name, ...svSafe(opts) }); return _svOpenRoll(opts);
+  }
+  MP.conns.get(actor).send({ t: 'roll', ...svSafe(opts) });
+  svSendAll({ t: 'roll', spect: true, who, ...svSafe(opts) }, actor);
+  svSpectatorModal({ ...svSafe(opts), who });
+  Object.assign(RollState, { opts, values: null, result: null, done: false, remote: actor, spectDice: opts.dice, guestRoll: null });
+};
+// o anfitrião, quando rola, avisa o resultado aos espectadores
+const _svDoRoll = doRoll;
+doRoll = function () {
+  const watching = mpHost() && MP.rollSpect && !RollState.remote;
+  _svDoRoll.apply(this, arguments);
+  if (watching) { const wait = () => { if (RollState.result) svSendAll({ t: 'rollres', vals: RollState.values, headline: RollState.result.headline, html: RollState.result.html || '', outcome: RollState.result.outcome || '' }); else setTimeout(wait, 80); }; wait(); }
+};
+const _svFinish = finishRoll;
+finishRoll = function () { const r = _svFinish.apply(this, arguments); if (mpHost() && MP.rollSpect) { MP.rollSpect = false; svSendAll({ t: 'rollclose' }); } return r; };
+function svRemoteRolled(pid, vals) {
+  if (RollState.remote !== pid || RollState.values) return;
+  const o = RollState.opts; RollState.values = vals;
+  const res = o.resolve(vals); RollState.result = res;
+  const msg = { t: 'rollres', vals, headline: res.headline, html: res.html || '', outcome: res.outcome || '', doneLabel: o.doneLabel || 'Continuar' };
+  svSendAll(msg); RollState.values = null; svShowResult(msg, false); RollState.values = vals;
+}
+function svRemoteDone(pid, ok) {
+  if (RollState.remote !== pid) return;
+  const o = RollState.opts; RollState.done = true; RollState.remote = null;
+  closeModal('#modal-dice'); svSendAll({ t: 'rollclose' }, pid);
+  if (ok && RollState.values) o.onDone?.(RollState.values, RollState.result); else if (!ok) o.onCancel?.();
+  mpBroadcastSoon();
+}
+// a janela de dados: do jogador que age (rola e confirma) ou de quem assiste
+function svSpectatorModal(o, actor = false) {
+  Object.assign(RollState, { opts: { free: true }, values: null, result: null, done: false, guestRoll: actor ? o : null });
+  $('#dice-title').textContent = o.title || 'Dados';
+  $('#dice-body').innerHTML = `<div class="roll-intro">${o.intro}</div><div class="roll-dice" id="roll-dice"><div class="dice-row">${o.dice.map(d => dieSVG(d.s, '?', d)).join('')}</div></div><div class="roll-result" id="roll-result" aria-live="polite">${actor ? '' : `<p class="roll-wait"><em>${esc(o.who || 'Outro jogador')} está rolando os dados…</em></p>`}</div>`;
+  $('#dice-footer').innerHTML = actor ? `${o.cancelable ? '<button type="button" class="btn btn-secondary" id="roll-cancel">Desistir</button>' : ''}<button type="button" class="btn btn-primary" id="roll-go">Rolar os dados</button>` : '';
+  if (actor) {
+    $('#roll-go').onclick = () => {
+      $('#roll-go').disabled = true; $('#roll-cancel')?.remove();
+      const vals = o.dice.map(d => (d.tens ? (rollDie(10) - 1) * 10 : rollDie(d.s)));
+      animateDiceInto($('#roll-dice'), o.dice, vals, () => { RollState.values = vals; MP.host.send({ t: 'rolled', vals }); $('#dice-footer').innerHTML = '<p class="roll-wait"><em>Conferindo o resultado…</em></p>'; });
+    };
+    $('#roll-cancel')?.addEventListener('click', () => { MP.host.send({ t: 'rollcancel' }); closeModal('#modal-dice'); });
+  }
+  openModal('#modal-dice'); paintArt($('#dice-body'));
+  if (actor && o.auto) $('#roll-go').click();
+}
+function svShowResult(m, actor) {
+  const show = () => {
+    $('#roll-result').innerHTML = `<div class="roll-headline ${m.outcome}">${m.headline}</div>${m.html ? `<div class="roll-text">${m.html}</div>` : ''}`;
+    $('#dice-footer').innerHTML = actor ? `<button type="button" class="btn btn-primary" id="roll-ok">${esc(m.doneLabel || 'Continuar')}</button>` : '';
+    if (actor) $('#roll-ok').onclick = () => { MP.host.send({ t: 'rollok' }); closeModal('#modal-dice'); };
+  };
+  if (!$('#modal-dice').classList.contains('open')) return;
+  if (RollState.values) show(); else animateDiceInto($('#roll-dice'), (RollState.guestRoll || RollState.spectDice || []).length ? (RollState.guestRoll?.dice || RollState.spectDice) : [], m.vals, show);
+}
+// do lado do convidado
+const _svGuestMsg = mpGuestMsg;
+mpGuestMsg = function (m) {
+  if (m && m.t === 'roll') { svSpectatorModal(m, !m.spect); RollState.spectDice = m.dice; return; }
+  if (m && m.t === 'rollres') { svShowResult(m, !!RollState.guestRoll); return; }
+  if (m && m.t === 'rollclose') { if ($('#modal-dice').classList.contains('open')) closeModal('#modal-dice'); return; }
+  if (m && m.t === 'story') { showStory(m.key); return; }
+  return _svGuestMsg(m);
+};
+// rolagens no anfitrião que outro jogador está fazendo: a janela não cancela nada se fechada
+const _svDiceHook = ModalHooks['#modal-dice'];
+ModalHooks['#modal-dice'] = { onClose() { if (RollState.remote) return; return _svDiceHook.onClose.apply(this, arguments); } };
+
+// ---------- páginas de história para todos ----------
+const _svShowStory = showStory;
+showStory = function (key, onClose) {
+  if (mpHost() && STORY[key]) svSendAll({ t: 'story', key });
+  return _svShowStory(key, onClose);
+};
+// o convidado que cria o herói recebe a página de abertura da crônica
+const _svFinishGuest = finishCreation;
+finishCreation = function () {
+  const guest = mpGuest(); const before = State.party.length;
+  const r = _svFinishGuest.apply(this, arguments);
+  if (guest && State.party.length >= before) setTimeout(() => _svShowStory('inicio'), 600);
+  return r;
+};
 // ============================================================
 // FIM DO ARQUIVO — VALLIS: A CHAMA NEGRA
 // ============================================================
