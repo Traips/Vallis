@@ -5349,7 +5349,7 @@ function situationHTML(sit, char) {
 }
 function servicesHTML(list) {
   if (!list.length) return '';
-  return `<section class="services"><h4 class="services-title">Serviços</h4>${list.map(s => `<button type="button" class="service-btn" data-service="${s.id}"><span class="sv-name">${s.label}${s.price ? ` <span class="sv-price">${s.price * (s.perHero === false ? 1 : State.party.length)} ouro</span>` : ''}</span><span class="sv-desc">${s.desc}</span></button>`).join('')}</section>`;
+  return `<section class="services"><h4 class="services-title">Serviços</h4>${list.map(s => `<button type="button" class="service-btn" data-service="${s.id}"${s.disabled ? ' disabled' : ''}><span class="sv-name">${s.label}${s.price ? ` <span class="sv-price">${s.price * (s.perHero === false ? 1 : State.party.length)} ouro</span>` : ''}</span><span class="sv-desc">${s.desc}</span></button>`).join('')}</section>`;
 }
 
 // ---------- Visões ----------
@@ -5395,7 +5395,7 @@ function viewRegion() {
   const warn = !cleared && partyLevel() < info.level ? `<p class="warn-line">Nível recomendado ${info.level}. Seu grupo é nível ${partyLevel()}: cuidado!</p>` : '';
   const svc = [];
   if (info.town) svc.push({ id: 'dormir', label: 'Dormir na estalagem', price: 4, desc: 'Descanso longo completo.' }, { id: 'loja', label: 'Comprar e vender', desc: 'Mercado do porto.' });
-  svc.push({ id: 'acampar', label: 'Acampar', desc: `Gasta 1 ração (você tem ${rationsOf(activeChar())}). Cada herói rola o dado de vida.`, perHero: false });
+  svc.push({ id: 'acampar', label: 'Acampar', desc: partyRations() ? `Gasta 1 ração do grupo (vocês têm ${partyRations()}). Cada herói rola o dado de vida. Até 2 por dia.` : 'Sem rações no grupo: compre no Mercado da cidade.', disabled: !partyRations(), perHero: false });
   svc.push({ id: 'mapa', label: 'Mapa do Reino', desc: 'Viajar para outra região.' });
   return `<article class="page">
     <button type="button" class="back-link" data-action="world">← Mapa do Reino</button>
@@ -15551,13 +15551,13 @@ function openMercs() {
   const cur = State.party.filter(p => p.merc);
   const canHire = heroes().length <= 2 && !cur.length && State.party.length < CONFIG.maxParty;
   const lvl = mercLevel(); const first = !State.campaign.flags?.['merc-favor'];
-  const price = first ? 10 : mercDaily(lvl) * MERC_DAYS;
+  let price = first ? 10 : mercDaily(lvl) * MERC_DAYS; const credit = !first && partyGold() < price; if (credit) price = partyGold();
   const face = (pb, anc, name) => { const k = heroFaceKey({ playbook: pb, ancestry: anc, merc: true, name }); return k ? `<img class="mc-face" src="${SPRITE_DATA[k]}" alt="">` : ''; };
   const body = cur.length ? cur.map(m => `<div class="mc-card">${face(m.playbook, m.ancestry, m.name)}<div class="mc-info"><strong>${esc(m.name)}</strong><span class="mc-sub">${esc(mercClass(m.playbook, m.name))} · ${esc(mercAnc(m.ancestry, m.name))} · nível ${m.level}</span>
       <span class="mc-desc">Contrato até o dia ${m.mercUntil}. Hoje é o dia ${State.campaign.worldDay}.</span>
       <div class="mc-btns"><button type="button" class="btn btn-primary" data-mc-renew="${m.id}">Renovar 3 dias · ${mercDaily(lvl) * MERC_DAYS} PO</button><button type="button" class="btn btn-secondary" data-mc-fire="${m.id}">Dispensar</button></div></div></div>`).join('')
     : !canHire ? '<p class="cfg-p">Borin balança a cabeça: "Um grupo desse tamanho não precisa de mercenário. E nenhum aceita dividir o saque com tanta gente."</p>'
-    : `<p class="cfg-p">"Gente que luta por moeda, mas luta bem", diz Borin, apontando a mesa do canto. Contrato de ${MERC_DAYS} dias. ${first ? '<strong>O primeiro sai por 10 PO: um deles me deve um favor.</strong>' : ''}</p>` +
+    : `<p class="cfg-p">"Gente que luta por moeda, mas luta bem", diz Borin, apontando a mesa do canto. Contrato de ${MERC_DAYS} dias. ${first ? '<strong>O primeiro sai por 10 PO: um deles me deve um favor.</strong>' : ''}${credit ? `<strong>"Bolsa leve, hein? Pague o que tem (${price} PO) e eu fio o resto. Quem salva Vallis paga depois."</strong>` : ''}</p>` +
       mercOffers().map((o, i) => `<div class="mc-card">${face(o.pb, o.anc, o.name)}<div class="mc-info"><strong>${esc(o.name)}</strong><span class="mc-sub">${esc(mercClass(o.pb, o.name))} · ${esc(mercAnc(o.anc, o.name))} · nível ${lvl}</span>
         <span class="mc-desc">${MERC_PITCH[o.pb]}</span><div class="mc-btns"><button type="button" class="btn btn-primary" data-mc-hire="${i}">Contratar · ${price} PO</button></div></div></div>`).join('');
   $('#generic-modal-title').textContent = 'Mercenários do Grifo Cansado';
@@ -15798,6 +15798,111 @@ function drawFx(ctx, J, w, h, P, c) {
   });
   ctx.restore();
 }
+// ===== Ajustes de balanceamento (relatório de teste) =====
+const partyRations = () => State.party.reduce((s, p) => s + rationsOf(p), 0);
+
+// 4) Acampar usa a ração de qualquer herói do grupo, não só do ativo
+const _ajCamp = campRest;
+campRest = function () {
+  const a = activeChar();
+  if (a && !rationsOf(a)) {
+    const donor = State.party.find(p => rationsOf(p) > 0);
+    if (!donor) { showToast('Sem rações no grupo. Compre no Mercado.', 'warning'); return; }
+    const r = donor.inventory.find(i => i.type === 'ration');
+    if (r.qty > 1) { r.qty--; a.inventory.push({ ...r, id: uuid(), qty: 1 }); }
+    else { donor.inventory = donor.inventory.filter(i => i !== r); a.inventory.push(r); }
+  }
+  return _ajCamp.apply(this, arguments);
+};
+
+// 5) Poções para mercenários: o grupo dá a poção (fora e dentro do combate)
+const _ajDrink = drinkPotion;
+drinkPotion = function (char) {
+  if (char && !char.inventory.some(i => i.name === 'Poção de Cura')) {
+    const donor = State.party.find(p => p !== char && p.inventory?.some(i => i.name === 'Poção de Cura'));
+    if (donor) {
+      const p = donor.inventory.find(i => i.name === 'Poção de Cura');
+      if ((p.qty || 1) > 1) { p.qty--; char.inventory.push({ ...p, id: uuid(), qty: 1 }); }
+      else { donor.inventory = donor.inventory.filter(i => i !== p); char.inventory.push(p); }
+      addLogEntry(`${esc(donor.name)} entrega uma Poção de Cura a ${esc(char.name)}.`, 'system');
+    }
+  }
+  return _ajDrink.apply(this, arguments);
+};
+// Em combate: a poção vai para um aliado adjacente caído ou abaixo da metade (inclusive mercenários)
+const _ajPotion = actPotion;
+actPotion = function () {
+  const c = getCombat(); const me = pcTurnEntity();
+  if (c && me && !c.entities.some(e => e.team === 'party' && e.down && dist(e, me) <= 1)) {
+    const hurt = c.entities.filter(e => e.team === 'party' && e !== me && !e.down && e.hp < e.maxHp / 2 && dist(e, me) <= 1 && charOf(e)?.merc && e.hp / e.maxHp < me.hp / me.maxHp).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+    if (hurt) { hurt.down = true; const r = _ajPotion.apply(this, arguments); if (hurt.hp > 0) hurt.down = false; return r; }
+  }
+  return _ajPotion.apply(this, arguments);
+};
+// Mercenário em turno automático bebe poção do grupo quando abaixo de 1/3
+if (typeof autoHeroOne === 'function') {
+  const _ajAuto = autoHeroOne;
+  autoHeroOne = function (c, me) {
+    const ch = charOf(me);
+    if (ch?.merc && !me.bonusUsed && me.hp < me.maxHp / 3) {
+      const donor = State.party.find(p => p.inventory?.some(i => i.name === 'Poção de Cura'));
+      if (donor) {
+        const p = donor.inventory.find(i => i.name === 'Poção de Cura'); removeOne(donor, p);
+        const r = rollF('2d4+2'); const got = healEntity(me, r.total); me.bonusUsed = true;
+        addLogEntry(`${esc(me.name)} pega uma Poção de Cura da bolsa de ${esc(donor.name)}: <strong>+${got} PV</strong>.`, 'success', { cat: 'combat' });
+      }
+    }
+    return _ajAuto.apply(this, arguments);
+  };
+}
+
+// 2) XP do grupo: cada herói recebe uma fração maior (grupos não ficam para trás)
+const XP_SHARE = [0, 1.45, 1.2, 1.05, 0.95, 0.9, 0.85];
+const _ajVictory = onCombatVictory;
+onCombatVictory = function (c) {
+  const n = Math.max(1, State.party.length), h = heroes().length;
+  if (h >= 2) {
+    const base = (1.2 + 0.25 * (n - 1)) / n;
+    const k = XP_SHARE[Math.min(h, 6)] / base * h / n; // js42 já multiplica por n/h
+    const _g = grantXP; grantXP = function (ch, amt) { return _g(ch, Math.round(amt * k)); };
+    try { return _ajVictory.apply(this, arguments); } finally { grantXP = _g; }
+  }
+  return _ajVictory.apply(this, arguments);
+};
+
+// 3) Nível 1 menos letal: lacaios mais fracos e chefes com menos PV enquanto o grupo é novato
+// 1) Dragão: amuletos de escama de Maela (resistência ao fogo do covil)
+const _ajStart = startCombat;
+startCombat = function (keys, opts) {
+  const r = _ajStart.apply(this, arguments);
+  const c = getCombat(); if (!c) return r;
+  const hs = heroes(); const lv = hs.length ? Math.max(...hs.map(h => h.level || 1)) : 1;
+  if (lv <= 1) c.entities.filter(e => e.team === 'enemies').forEach(e => {
+    const k = e.boss ? 0.8 : 0.75; e.hp = e.maxHp = Math.max(3, Math.round(e.maxHp * k)); e.atk -= 1;
+  });
+  if (c.entities.some(e => e.monsterKey === 'dragao')) {
+    c._maela = true;
+    const w = State.party.filter(p => !p.merc).length + 0.5 * State.party.filter(p => p.merc).length;
+    c.entities.filter(e => e.team === 'party' && e.ac <= 13).forEach(e => { e.ac += 2; });
+    if (w < 2) c.entities.filter(e => e.monsterKey === 'dragao').forEach(e => { e.hp = e.maxHp = Math.round(e.maxHp * 0.85); });
+    addLogEntry('Os amuletos de escama que Maela pendurou no pescoço de cada um aquecem: <strong>o fogo do dragão causa metade do dano</strong> e quem luta sem armadura pesada ganha +2 na CA.', 'success', { cat: 'combat' });
+  }
+  return r;
+};
+const _ajResist = racialResist;
+racialResist = function (char, type) {
+  if (type === 'fogo' && getCombat()?._maela && State.party.includes(char)) return true;
+  return _ajResist.apply(this, arguments);
+};
+
+const _ajScale = scaleEncounter;
+scaleEncounter = function (keys) {
+  const list = _ajScale.apply(this, arguments);
+  const hs = heroes(); const lv = hs.length ? Math.max(...hs.map(h => h.level || 1)) : 1;
+  const minions = list.filter(k => !MONSTERS[k]?.boss);
+  if (lv <= 1 && partyWeight() === 1 && minions.length >= 3) list.splice(list.lastIndexOf(minions[minions.length - 1]), 1);
+  return list;
+};
 // ============================================================
 // FIM DO ARQUIVO — VALLIS: A CHAMA NEGRA
 // ============================================================
