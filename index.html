@@ -15120,7 +15120,7 @@ function pwGuardianPulse(c, me, char, first = false) {
 attackRoll = function (c, attacker, target, { bonus, dice, dmgBonus = 0, label, extra = [], ranged = false }) {
   const ach = attacker.team === 'party' ? charOf(attacker) : null;
   const assassin = ach && hasPw(ach, 'assassinar') && c.round === 1 && target.team === 'enemies' && !target.acted;
-  const adv = cond(target, 'restrained') || cond(target, 'asleep') || cond(target, 'prone') || cond(attacker, 'hidden') || assassin;
+  const adv = cond(target, 'restrained') || cond(target, 'asleep') || cond(target, 'prone') || cond(attacker, 'hidden') || cond(attacker, 'momentum') || assassin;
   const dis = cond(target, 'dodging') || cond(target, 'hidden') || cond(attacker, 'mocked');
   const r1 = rollDie(20), r2 = (adv || dis) ? rollDie(20) : null;
   const face = r2 == null ? r1 : adv && !dis ? Math.max(r1, r2) : dis && !adv ? Math.min(r1, r2) : r1;
@@ -15131,6 +15131,7 @@ attackRoll = function (c, attacker, target, { bonus, dice, dmgBonus = 0, label, 
   if (cond(attacker, 'inspired')) { const b = rollDie(6); total += b; shown.push({ s: 6, v: b, label: 'inspiração' }); extraTxt += ` + ${b} (inspiração)`; delete attacker.cond.inspired; }
   if (cond(attacker, 'mocked')) { if (attacker.cond.mocked > 1) attacker.cond.mocked--; else delete attacker.cond.mocked; }
   if (cond(attacker, 'hidden')) delete attacker.cond.hidden;
+  if (cond(attacker, 'momentum')) delete attacker.cond.momentum;
   const ac = target.ac + (cond(target, 'shielded') ? 5 : 0);
   const critMin = ach && hasPw(ach, 'critico-aprimorado') ? 19 : 20;
   let crit = face >= critMin;
@@ -16221,6 +16222,41 @@ attackRoll = function (c, attacker, target, opts = {}) {
       if (c.lastRoll) c.lastRoll.text += ` ${t}`;
       showToast(`${f.name}!`, 'error', 2200);
     }
+    renderAll();
+  }
+  return r;
+};
+
+// ===== Acerto crítico (20 natural): além de dobrar os dados de dano, uma façanha =====
+const CRIT_FEATS = [
+  { name: 'Golpe Arrasador', run: (c, a, t, o) => {
+    if (t.down) return 'o inimigo já tombou com o impacto';
+    const m = String(o.dice || '1d6').match(/^(\d*)d(\d+)/); const extra = m ? (m[1] === '' ? 1 : +m[1]) * +m[2] : 6;
+    damageEntity(t, extra); floatText(t, `-${extra}`, '#8b1a1a');
+    return `os dados extras batem no máximo: mais ${extra} de dano`;
+  } },
+  { name: 'Embalo', run: (c, a) => { a.moveLeft = a.speed; a.cond.momentum = 1; return 'recupera todo o movimento e terá vantagem no próximo ataque'; } },
+  { name: 'Desequilibra o inimigo', run: (c, a, t) => {
+    if (t.down) return 'o inimigo vai ao chão de vez';
+    if (t.boss) { t.legend = 0; t.cond.mocked = 1; return `${esc(t.name)} cambaleia: perde as ações lendárias desta rodada e ataca com desvantagem`; }
+    t.cond.prone = 1; return `${esc(t.name)} vai ao chão: ataquem com vantagem até o próximo turno dele`;
+  } },
+  { name: 'Grito de Guerra', run: (c, a) => {
+    const al = c.entities.filter(e => e.team === 'party' && e !== a && !e.down); al.forEach(e => { e.cond.inspired = 1; fxPlay('radiant', e); });
+    return al.length ? 'o grupo se inflama: cada aliado soma +1d6 no próximo ataque' : 'sente a vitória chegando: +1d6 no próximo ataque';
+  } },
+];
+const _ftAttack = attackRoll;
+attackRoll = function (c, attacker, target, opts = {}) {
+  const r = _ftAttack.apply(this, arguments);
+  if (r && r.hit && r.crit && r.face >= 19 && attacker?.team === 'party' && getCombat() === c) {
+    const pool = target.down ? CRIT_FEATS.filter(x => ['Embalo', 'Grito de Guerra'].includes(x.name)) : CRIT_FEATS;
+    const f = pool[rollDie(pool.length) - 1];
+    if (f.name === 'Grito de Guerra' && !c.entities.some(e => e.team === 'party' && e !== attacker && !e.down)) attacker.cond.inspired = 1;
+    const what = f.run(c, attacker, target, opts);
+    const t = `<strong>Façanha — ${f.name}:</strong> ${esc(attacker.name)}: ${what}.`;
+    addLogEntry(t, 'critical', { cat: 'combat' }); floatText(attacker, f.name, ILL?.ouro || '#c9a227'); showToast(`Crítico! ${f.name}`, 'success', 2200);
+    if (c.lastRoll) c.lastRoll.text += ` ${t}`;
     renderAll();
   }
   return r;
