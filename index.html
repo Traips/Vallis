@@ -15946,6 +15946,50 @@ startCombat = function () {
   if (c && State.party.some(p => p.merc)) c.entities.filter(e => ['physeter', 'sacerdote', 'dragao'].includes(e.monsterKey)).forEach(e => { e.hp = e.maxHp = Math.round(e.maxHp * 1.1); });
   return r;
 };
+
+// ===== A Bruxa do Pântano, reforçada =====
+Object.assign(MONSTERS.bruxa, { hp: 60, ac: 14, atk: 5, desc: 'Canta para os afogados se levantarem. Rouba a vida de quem toca e, ferida, chama o Coro dos Afogados. Dica: derrube os afogados com área ou Expulsar Mortos-Vivos, e quem sangra perto dela a alimenta.' });
+// Toque Vampírico: os golpes corpo a corpo dela curam metade do dano
+const _bxDmg = damageEntity;
+damageEntity = function (t, amt, ...rest) {
+  const c = getCombat(); const src = c && currentEntity(c);
+  const r = _bxDmg.call(this, t, amt, ...rest);
+  if (src?.monsterKey === 'bruxa' && !src.down && t?.team === 'party' && amt > 0 && !c._bxSpell) {
+    const g = healEntity(src, Math.ceil(amt / 2));
+    if (g > 0) { floatText(src, `+${g}`, '#2f7a3a'); fxPlay('heal', src); addLogEntry(`A Bruxa bebe a vida de ${esc(t.name)}: <strong>+${g} PV</strong> (Toque Vampírico).`, 'failure', { cat: 'combat' }); }
+  }
+  return r;
+};
+const _bxSpell = bossSpell;
+bossSpell = function (c, me) { if (me?.monsterKey === 'bruxa') c._bxSpell = true; try { return _bxSpell.apply(this, arguments); } finally { c._bxSpell = false; } };
+// Coro dos Afogados: ao ficar com metade da vida, dois afogados emergem ao lado dela
+function bxSummon(c, witch) {
+  const m = MONSTERS.zumbi; const names = [];
+  const nSum = 2 + Math.max(0, partyWeight(false) - 2); // grupos maiores: mais afogados
+  for (let k = 0; k < nSum; k++) {
+    let spot = null;
+    for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [-1, -1], [-1, 1], [1, 0], [1, -1], [1, 1], [-2, 0]]) {
+      const x = witch.x + dx, y = witch.y + dy;
+      if (x < 0 || y < 0 || x >= GRID_COLS || y >= GRID_ROWS) continue;
+      if (c.entities.some(e => !e.down && e.x === x && e.y === y)) continue;
+      spot = { x, y }; break;
+    }
+    if (!spot) break;
+    const hp = Math.round(m.hp * (diff().hp || 1));
+    const e = { id: `foe-coro-${k}-${c.round}`, monsterKey: 'zumbi', name: `Afogado do Coro ${k + 1}`, team: 'enemies', art: m.art, x: spot.x, y: spot.y, hp, maxHp: hp, ac: m.ac,
+      atk: m.atk + (diff().atk || 0), dmg: m.dmg, speed: m.speed || 2, initiative: 0, down: false, cond: {}, boss: false };
+    c.entities.push(e); c.order.splice(c.turn + 1, 0, e.id); names.push(e.name); fxPlay('smoke', e);
+  }
+  if (names.length) { addLogEntry(`<strong>Coro dos Afogados!</strong> A Bruxa canta e ${names.length} afogados rompem a lama ao lado dela.`, 'critical', { cat: 'combat' }); showToast('A Bruxa chama o Coro dos Afogados!', 'error', 2000); }
+}
+const _bxDmg2 = damageEntity;
+damageEntity = function (t, amt, ...rest) {
+  const before = t?.hp;
+  const r = _bxDmg2.call(this, t, amt, ...rest);
+  const c = getCombat();
+  if (c && t?.monsterKey === 'bruxa' && !t._coro && t.hp > 0 && before > t.maxHp / 2 && t.hp <= t.maxHp / 2) { t._coro = true; bxSummon(c, t); }
+  return r;
+};
 // ============================================================
 // FIM DO ARQUIVO — VALLIS: A CHAMA NEGRA
 // ============================================================
