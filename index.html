@@ -3537,7 +3537,7 @@ const ABILITIES = {
   'chicote-espinhos': { name: 'Chicote de Espinhos', cost: 0, kind: 'attack-spell', attr: 'wis', dice: '1d6', reach: 3, desc: 'Truque: vinha espinhosa, 1d6 + SAB. Grátis.' },
   'palavra-curativa': { name: 'Palavra Curativa', cost: 1, kind: 'heal', attr: 'wis', dice: '2d4', free: true, desc: 'Cura 2d4 + mod no aliado mais ferido sem gastar o turno. 1 PM.' },
   'enredar': { name: 'Enredar', cost: 2, kind: 'restrain', desc: 'Raízes prendem um inimigo por 2 rodadas: ele não age e é atingido com vantagem. 2 PM.' },
-  'zombaria': { name: 'Zombaria Viciosa', cost: 0, kind: 'attack-spell', attr: 'cha', dice: '1d6', debuff: true, desc: 'Truque: um insulto mágico, 1d6 + CAR, e o alvo ataca com desvantagem. Grátis.' },
+  'zombaria': { name: 'Zombaria Viciosa', cost: 0, kind: 'attack-spell', attr: 'cha', dice: '1d8', debuff: true, desc: 'Truque: um insulto mágico, 1d8 + CAR, e o alvo ataca com desvantagem. Grátis.' },
   'inspirar': { name: 'Inspiração Bárdica', cost: 1, kind: 'inspire', free: true, desc: 'Um aliado ganha +1d6 no próximo ataque ou teste. Não gasta o turno. 1 PM.' },
 };
 
@@ -14889,10 +14889,10 @@ figureSprite = function (e, size) {
 const CLASS_LEVEL_ABILITIES = {
   guerreiro: { 2: 'surto-acao', 3: 'critico-aprimorado', 5: 'ataque-extra', 7: 'indomavel' },
   ladino: { 2: 'acao-ardilosa', 3: 'assassinar', 5: 'esquiva-sobrenatural', 7: 'evasao' },
-  mago: { 2: 'recuperacao-arcana', 3: 'raio-ardente', 5: 'bola-fogo', 7: 'tempestade-gelo' },
+  mago: { 2: 'recuperacao-arcana', 3: 'raio-ardente', 4: 'evocacao-potente', 5: 'bola-fogo', 7: 'tempestade-gelo' },
   clerigo: { 2: 'expulsar-mortos', 3: 'arma-espiritual', 5: 'espiritos-guardioes', 7: 'cura-massa' },
   druida: { 2: 'forma-selvagem', 3: 'feixe-lunar', 5: 'convocar-relampago', 7: 'tempestade-granizo' },
-  bard: { 2: 'cancao-descanso', 3: 'palavras-cortantes', 5: 'padrao-hipnotico', 7: 'heroismo' },
+  bard: { 2: 'cancao-descanso', 3: 'palavras-cortantes', 4: 'sussurros-dissonantes', 5: 'padrao-hipnotico', 6: 'contra-encanto', 7: 'heroismo' },
 };
 Object.assign(ABILITIES, {
   // guerreiro
@@ -14922,9 +14922,12 @@ Object.assign(ABILITIES, {
   'tempestade-granizo': { name: 'Tempestade de Granizo', cost: 6, kind: 'area', attr: 'wis', dice: '6d8', radius: 1, dtype: 'frio', fx: 'ice', desc: 'Nível 7. Granizo pesado: 6d8 no alvo e ao redor. Resistência de Destreza reduz à metade. 6 PM.' },
   // bardo
   'cancao-descanso': { name: 'Canção de Descanso', kind: 'passive', desc: 'Nível 2. Depois de cada vitória, sua música cura 1d6 + metade do nível em cada herói.' },
-  'palavras-cortantes': { name: 'Palavras Cortantes', kind: 'passive', desc: 'Nível 3. Uma vez por rodada, quando um inimigo vai acertar um aliado, seu insulto tira 1d6 da rolagem dele.' },
+  'palavras-cortantes': { name: 'Palavras Cortantes', kind: 'passive', desc: 'Nível 3. Uma vez por rodada, quando um inimigo vai acertar um aliado, seu insulto tira 1d6 da rolagem dele e causa 1d4 psíquico nele.' },
   'padrao-hipnotico': { name: 'Padrão Hipnótico', cost: 4, kind: 'hypnotic', attr: 'cha', fx: 'spiral', desc: 'Nível 5. Cores hipnóticas: inimigos comuns que falharem na Sabedoria ficam paralisados por 2 rodadas (um golpe os acorda). Chefes resistem. 4 PM.' },
   'heroismo': { name: 'Heroísmo', cost: 4, kind: 'heroism', attr: 'cha', fx: 'radiant', desc: 'Nível 7. Todo o grupo ganha nível + CAR de PV temporários e +1d6 no próximo ataque. 4 PM.' },
+  'evocacao-potente': { name: 'Evocação Potente', kind: 'passive', fx: 'fire', desc: 'Nível 4. Soma a INT ao dano de Raio Ardente (em cada raio), Bola de Fogo e Tempestade de Gelo. Dica: o dragão resiste ao fogo, mas o gelo o fere 50% a mais; e os Mísseis nunca erram a couraça dele.' },
+  'sussurros-dissonantes': { name: 'Sussurros Dissonantes', cost: 3, kind: 'whispers', attr: 'cha', fx: 'spiral', desc: 'Nível 4. Uma melodia que só o alvo ouve: 3d6 psíquico (5d6 no nível 7), metade se passar na Sabedoria. Se falhar, um inimigo comum perde o próximo turno; um chefe ataca com desvantagem por 2 rodadas. 3 PM.' },
+  'contra-encanto': { name: 'Contra-Encanto', kind: 'passive', fx: 'radiant', desc: 'Nível 6. Uma vez por combate, se você estiver de pé quando um chefe lançar uma magia (sopro, praga, chama negra), sua música corta o dano pela metade para todo o grupo. Fique vivo até o sopro do dragão!' },
 });
 // as habilidades antigas também ganham animação
 Object.assign(ABILITIES['golpe-poderoso'], { fx: 'slash' }); Object.assign(ABILITIES['retomar-folego'], { fx: 'heal' });
@@ -14952,7 +14955,7 @@ const UNDEAD = new Set(['esqueleto', 'zumbi']);
 const partyLiving = (c) => c.entities.filter(e => e.team === 'party' && !e.down);
 
 // ---------- os poderes novos em combate ----------
-const NEW_KINDS = new Set(['surge', 'dash', 'arcane', 'rays', 'area', 'turn', 'spirit', 'guardians', 'mass-heal', 'wild', 'moonbeam', 'storm', 'hypnotic', 'heroism']);
+const NEW_KINDS = new Set(['whispers', 'surge', 'dash', 'arcane', 'rays', 'area', 'turn', 'spirit', 'guardians', 'mass-heal', 'wild', 'moonbeam', 'storm', 'hypnotic', 'heroism']);
 const _pwUse = useAbility;
 useAbility = function (id, target) {
   const a = ABILITIES[id];
@@ -14975,7 +14978,7 @@ useAbility = function (id, target) {
   const char = charOf(me);
   const st = abilityState(char, me, id);
   if (!st.ok) { showToast(`${a.name}: ${st.why}`, 'warning'); return; }
-  const needsTarget = ['rays', 'area', 'moonbeam', 'storm', 'spirit'].includes(a.kind);
+  const needsTarget = ['whispers', 'rays', 'area', 'moonbeam', 'storm', 'spirit'].includes(a.kind);
   if (needsTarget && !target) {
     const opts = targetsFor(c, me, 6);
     if (!opts.length) { c.mode = null; c.status = `${a.name}: nenhum inimigo ao alcance.`; renderCombat(); return; }
@@ -14992,6 +14995,8 @@ useAbility = function (id, target) {
     const s = foeSave(t, dc); shown.push({ s: 20, v: s.sv, who: t.name });
     let d = s.ok ? (half ? Math.floor(dice / 2) : 0) : dice;
     if (dtype && enemyResists(t, dtype)) d = Math.floor(d / 2);
+    if (dtype === 'frio' && t.monsterKey === 'dragao') d = Math.floor(d * 1.5);
+    if (d > 0 && dtype && hasPw(char, 'evocacao-potente')) d += Math.max(0, castMod);
     damageEntity(t, d);
     return `${esc(t.name)} d20 ${s.sv} → ${s.tot}: ${s.ok ? 'resiste, ' : ''}${d}`;
   };
@@ -15003,7 +15008,7 @@ useAbility = function (id, target) {
       const lines = []; spend();
       for (let i = 0; i < (a.hits || 3); i++) {
         const t = target && !target.down ? target : alive(c, 'enemies').sort((x, y) => dist(me, x) - dist(me, y))[0]; if (!t) break;
-        const r = attackRoll(c, me, t, { bonus: castMod + char.proficiencyBonus - (armorPenalty(char) ? 4 : 0), dice: a.dice, label: `${a.name} ${i + 1}`, ranged: true, dtype: 'fogo' });
+        const r = attackRoll(c, me, t, { bonus: castMod + char.proficiencyBonus - (armorPenalty(char) ? 4 : 0), dice: a.dice, dmgBonus: hasPw(char, 'evocacao-potente') ? Math.max(0, castMod) : 0, label: `${a.name} ${i + 1}`, ranged: true, dtype: 'fogo' });
         shown.push(...(c.lastRoll.dice || [])); lines.push(`raio ${i + 1}: ${r.hit ? `${r.dmg} em ${esc(t.name)}` : 'erra'}`);
         fxPlay('fire', t, { from: me, delay: i * 160 });
       }
@@ -15037,6 +15042,14 @@ useAbility = function (id, target) {
       text = `${N} lança <strong>Cura em Massa</strong>: ${a.dice} ${r.total} ${signed(Math.max(0, castMod))} → ${got.join(', ')}.`; break;
     }
     case 'wild': { spend(); me.thp = 8 + 2 * char.level; me.wild = 4; char._wild = true; text = `${N} assume a <strong>Forma Selvagem</strong>: vira um lobo atroz com ${me.thp} PV temporários. Mordida 2d6.`; fxPlay('shadow', me); break; }
+    case 'whispers': {
+      spend(); const dice = char.level >= 7 ? '5d6' : '3d6'; const r = rollF(dice); shown = [...r.dice];
+      const s0 = foeSave(target, dc); shown.push({ s: 20, v: s0.sv, who: target.name });
+      const d = s0.ok ? Math.floor(r.total / 2) : r.total; damageEntity(target, d);
+      if (!s0.ok && !target.down) { target.cond.mocked = 2; if (!target.boss) { target.cond.asleep = 1; target.stuckMsg = `${target.name} tapa os ouvidos e não age.`; } }
+      text = `${N} canta <strong>Sussurros Dissonantes</strong> para ${esc(target.name)}: ${dice} = ${r.total}. Sabedoria d20 ${s0.sv} → ${s0.tot} contra ${dc}: ${s0.ok ? `resiste, ${d}` : `${d} de dano psíquico e ${target.boss ? 'ataca com desvantagem por 2 rodadas' : 'perde o próximo turno'}`}.`;
+      fxPlay('spiral', target, { from: me }); break;
+    }
     case 'moonbeam': {
       spend(); const r = rollF(a.dice); shown = [...r.dice];
       const line = saveHit(target, r.total, null); target.moon = { owner: me.id, left: 2, dc };
@@ -15086,7 +15099,7 @@ attackRoll = function (c, attacker, target, { bonus, dice, dmgBonus = 0, label, 
   let total = face + bonus; let extraTxt = '';
   if (attacker.team === 'party' && c.bless > 0) { const b = rollDie(4); total += b; shown.push({ s: 4, v: b, label: 'bênção' }); extraTxt += ` + ${b} (bênção)`; }
   if (cond(attacker, 'inspired')) { const b = rollDie(6); total += b; shown.push({ s: 6, v: b, label: 'inspiração' }); extraTxt += ` + ${b} (inspiração)`; delete attacker.cond.inspired; }
-  if (cond(attacker, 'mocked')) delete attacker.cond.mocked;
+  if (cond(attacker, 'mocked')) { if (attacker.cond.mocked > 1) attacker.cond.mocked--; else delete attacker.cond.mocked; }
   if (cond(attacker, 'hidden')) delete attacker.cond.hidden;
   const ac = target.ac + (cond(target, 'shielded') ? 5 : 0);
   const critMin = ach && hasPw(ach, 'critico-aprimorado') ? 19 : 20;
@@ -15095,7 +15108,7 @@ attackRoll = function (c, attacker, target, { bonus, dice, dmgBonus = 0, label, 
   // Palavras Cortantes: o bardo tira 1d6 do ataque inimigo que ia acertar
   if (hit && !crit && attacker.team === 'enemies') {
     const bard = partyLiving(c).find(e => { const ch = charOf(e); return ch && hasPw(ch, 'palavras-cortantes') && e.cutRound !== c.round && dist(e, target) <= 6; });
-    if (bard) { const cw = rollDie(6); bard.cutRound = c.round; shown.push({ s: 6, v: cw, label: 'palavras cortantes' }); total -= cw; extraTxt += ` − ${cw} (insulto de ${esc(bard.name)})`; hit = total >= ac; if (!hit) fxPlay('spiral', attacker); }
+    if (bard) { const cw = rollDie(6); bard.cutRound = c.round; shown.push({ s: 6, v: cw, label: 'palavras cortantes' }); total -= cw; extraTxt += ` − ${cw} (insulto de ${esc(bard.name)})`; hit = total >= ac; const pd = rollDie(4); shown.push({ s: 4, v: pd, label: 'psíquico' }); extraTxt += ` (e ${pd} de dano psíquico)`; setTimeout(() => { if (!attacker.down) damageEntity(attacker, pd); }, 0); if (!hit) fxPlay('spiral', attacker); }
   }
   if (assassin && hit && !target.boss) crit = true;
   const advTxt = r2 != null ? (adv && !dis ? ' (vantagem)' : dis && !adv ? ' (desvantagem)' : '') : '';
@@ -15351,13 +15364,16 @@ function autoHeroOne(c, me, ch) {
     if ((allyR < 0.45 || fallen) && ok('cura-massa') && c.entities.filter(e => e.team === 'party' && e.hp < e.maxHp * 0.6).length >= 2 && use('cura-massa')) return true;
     if ((allyR < 0.5 || fallen) && ok('curar') && use('curar')) return true;
     if (ok('heroismo') && c.round <= 2 && friends > 1 && use('heroismo')) return true;
-    for (const id of ['bola-fogo', 'tempestade-gelo', 'tempestade-granizo']) if (ok(id) && (cluster(best) >= 2 || (best.boss && best.hp > 25)) && use(id, best)) return true;
+    if (boss?.monsterKey === 'dragao' && ok('tempestade-gelo') && use('tempestade-gelo', boss)) return true;
+    if (ok('sussurros-dissonantes') && tgt.hp > 8 && use('sussurros-dissonantes', tgt)) return true;
+    for (const id of (boss?.monsterKey === 'dragao' ? ['tempestade-gelo', 'tempestade-granizo'] : ['bola-fogo', 'tempestade-gelo', 'tempestade-granizo'])) if (ok(id) && (cluster(best) >= 2 || (best.boss && best.hp > 25)) && use(id, best)) return true;
     if (commons >= 2 && ok('padrao-hipnotico') && use('padrao-hipnotico')) return true;
     if (ok('espiritos-guardioes') && !me.guardians && foes.filter(f => dist(me, f) <= 2).length >= 1 && use('espiritos-guardioes')) return true;
     if (foes.some(f => UNDEAD.has(f.monsterKey)) && ok('expulsar-mortos') && use('expulsar-mortos')) return true;
     if (commons >= 3 && ok('sono') && foes.some(f => !f.boss && f.hp <= 20) && use('sono')) return true;
     if (ok('convocar-relampago') && !me.storm && use('convocar-relampago', tgt)) return true;
     if (ok('feixe-lunar') && !tgt.moon && tgt.hp > 12 && use('feixe-lunar', tgt)) return true;
+    if (boss?.monsterKey === 'dragao' && ok('misseis') && use('misseis')) return true;
     if (ok('raio-ardente') && tgt.hp > 10 && use('raio-ardente', tgt)) return true;
     if (boss && ok('enredar') && !cond(boss, 'restrained') && c.round <= 2 && use('enredar', boss)) return true;
     if (ok('forma-selvagem') && !ch._wild && foes.some(f => dist(me, f) <= 2) && use('forma-selvagem')) return true;
@@ -15885,6 +15901,30 @@ scaleEncounter = function (keys) {
   const minions = list.filter(k => !MONSTERS[k]?.boss);
   if (lv <= 1 && partyWeight() === 1 && minions.length >= 3) list.splice(list.lastIndexOf(minions[minions.length - 1]), 1);
   return list;
+};
+
+// ===== Mago e bardo: Mísseis crescem com o nível; Contra-Encanto do bardo =====
+const _ajUseAb = useAbility;
+useAbility = function (id, target) {
+  if (id === 'misseis') { const me = pcTurnEntity(); const ch = me && charOf(me); ABILITIES.misseis.hits = 3 + Math.max(0, Math.floor(((ch?.level || 1) - 1) / 2)); }
+  return _ajUseAb.apply(this, arguments);
+};
+ABILITIES.misseis.desc = 'Dardos que nunca erram: 1d4+1 cada nos inimigos mais fracos. 3 dardos, +1 nos níveis 3, 5 e 7. Ótimos contra couraças grossas. 2 PM.';
+const _ajBossSpell = bossSpell;
+bossSpell = function (c, me, spell, targets) {
+  const bard = c.entities.find(e => e.team === 'party' && !e.down && !e.dead && hasPw(charOf(e), 'contra-encanto'));
+  if (bard && !c._counter) {
+    c._counter = true; c._halfSpell = true;
+    addLogEntry(`${esc(bard.name)} responde com o <strong>Contra-Encanto</strong>: a música corta pela metade a magia de ${esc(me.name)}!`, 'success', { cat: 'combat' });
+    fxPlay('radiant', bard);
+    try { return _ajBossSpell.apply(this, arguments); } finally { c._halfSpell = false; }
+  }
+  return _ajBossSpell.apply(this, arguments);
+};
+const _ajResist2 = racialResist;
+racialResist = function (char, type) {
+  if (getCombat()?._halfSpell && State.party.includes(char)) return true;
+  return _ajResist2.apply(this, arguments);
 };
 // ============================================================
 // FIM DO ARQUIVO — VALLIS: A CHAMA NEGRA
