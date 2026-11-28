@@ -2010,6 +2010,21 @@ body.mp-on .header-actions { gap: 4px; flex: none; }
   100% { transform: translateX(-50%) translateY(0); }
 }
 @keyframes bwPant { 0%, 100% { transform: none; } 50% { transform: translateY(-3px) scale(1.025); } }
+
+/* lista de poderes: ícone ao lado do texto */
+.ability-btn { display: grid !important; grid-template-columns: 52px 1fr; grid-template-rows: auto auto; column-gap: 0.65rem; row-gap: 0.15rem; align-items: center; height: auto !important; min-height: 64px; overflow: visible; text-align: left; }
+.ability-btn .ab-ic { float: none; grid-column: 1; grid-row: 1 / span 2; width: 52px; height: 52px; margin: 0; align-self: center; }
+.ability-btn .ab-top { grid-column: 2; display: flex; justify-content: space-between; gap: 0.5rem; width: 100%; align-items: baseline; }
+.ability-btn .ab-desc { grid-column: 2; white-space: normal; }
+.ability-btn:not(:has(.ab-ic)) .ab-top, .ability-btn:not(:has(.ab-ic)) .ab-desc { grid-column: 1 / span 2; }
+/* mapa da cidade na proporção da pintura */
+.map-box.city-map { aspect-ratio: 2 / 1; }
+/* história dos mercenários */
+.mc-hist { margin: 0.35rem 0 0.2rem; }
+.mc-hist summary { cursor: pointer; color: var(--rubrica, #8b1a1a); font-style: italic; font-size: 0.95rem; list-style: none; }
+.mc-hist summary::before { content: '❦ '; }
+.mc-hist[open] summary::before { content: '❧ '; }
+.mc-hist p { margin: 0.3rem 0 0; font-size: 0.92rem; line-height: 1.4; text-align: justify; }
 </style>
 </head>
 <body>
@@ -15521,9 +15536,9 @@ const MERC_POOL = {
 const MERC_PITCH = {
   guerreiro: 'Fica na frente e segura os golpes. Ideal para quem luta de longe.',
   ladino: 'Ataques furtivos e pés ligeiros. Dano alto contra um alvo só.',
-  mago: 'Bola de fogo e sono: limpa grupos de inimigos.',
+  mago: 'Mísseis que não erram e sono para os grupos. Mantém os inimigos longe de você.',
   clerigo: 'Cura, bênção e fogo sagrado. Mantém o grupo de pé.',
-  druida: 'Cura, raízes que prendem e tempestades.',
+  druida: 'Cura e raízes que prendem os inimigos no lugar.',
   bard: 'Inspira o grupo, cura e desmoraliza o inimigo.',
 };
 const MERC_FOR = {
@@ -15576,12 +15591,12 @@ function openMercs() {
   const price = first ? 10 : mercDaily(lvl) * MERC_DAYS;
   const face = (pb, anc, name) => { const k = heroFaceKey({ playbook: pb, ancestry: anc, merc: true, name }); return k ? `<img class="mc-face" src="${SPRITE_DATA[k]}" alt="">` : ''; };
   const body = cur.length ? cur.map(m => `<div class="mc-card">${face(m.playbook, m.ancestry, m.name)}<div class="mc-info"><strong>${esc(m.name)}</strong><span class="mc-sub">${esc(mercClass(m.playbook, m.name))} · ${esc(mercAnc(m.ancestry, m.name))} · nível ${m.level}</span>
-      <span class="mc-desc">Contrato até o dia ${m.mercUntil}. Hoje é o dia ${State.campaign.worldDay}.</span>
+      <span class="mc-desc">Contrato até o dia ${m.mercUntil}. Hoje é o dia ${State.campaign.worldDay}.</span>${mcHist(m.name)}
       <div class="mc-btns"><button type="button" class="btn btn-primary" data-mc-renew="${m.id}">Renovar 3 dias · ${mercDaily(lvl) * MERC_DAYS} PO</button><button type="button" class="btn btn-secondary" data-mc-fire="${m.id}">Dispensar</button></div></div></div>`).join('')
     : !canHire ? '<p class="cfg-p">Borin balança a cabeça: "Um grupo desse tamanho não precisa de mercenário. E nenhum aceita dividir o saque com tanta gente."</p>'
     : `<p class="cfg-p">"Gente que luta por moeda, mas luta bem", diz Borin, apontando a mesa do canto. Contrato de ${MERC_DAYS} dias. ${first ? '<strong>O primeiro sai por 10 PO: um deles me deve um favor.</strong>' : ''}</p>` +
       mercOffers().map((o, i) => `<div class="mc-card">${face(o.pb, o.anc, o.name)}<div class="mc-info"><strong>${esc(o.name)}</strong><span class="mc-sub">${esc(mercClass(o.pb, o.name))} · ${esc(mercAnc(o.anc, o.name))} · nível ${lvl}</span>
-        <span class="mc-desc">${MERC_PITCH[o.pb]}</span><div class="mc-btns"><button type="button" class="btn btn-primary" data-mc-hire="${i}">Contratar · ${price} PO</button></div></div></div>`).join('');
+        <span class="mc-desc">${MERC_PITCH[o.pb]}</span>${mcHist(o.name)}<div class="mc-btns"><button type="button" class="btn btn-primary" data-mc-hire="${i}">Contratar · ${price} PO</button></div></div></div>`).join('');
   $('#generic-modal-title').textContent = 'Mercenários do Grifo Cansado';
   $('#generic-modal-body').innerHTML = `<div class="mc-box">${SPRITE_DATA['ab-mercenario'] ? `<img class="mc-seal" src="${SPRITE_DATA['ab-mercenario']}" alt="">` : ''}${body}<p class="hint-line">O mercenário luta sozinho, por conta dele, e não fica com a experiência. Se o grupo cair, ele rompe o contrato.</p></div>`;
   openModal('#modal-generic');
@@ -16007,6 +16022,110 @@ startCombat = function () {
   });
   return r;
 };
+// ===== Histórias dos mercenários =====
+const MERC_HIST = {
+  'Brom Punho-de-Ferro': 'Foi ferreiro de fechaduras em Karak-Dum até descobrir que forjava as correntes de uma mina onde o próprio clã acorrentava devedores. Derreteu as últimas na fornalha do mestre e foi banido no mesmo dia. Luta por moeda, mas recusa qualquer contrato que envolva correntes, e conta cada peça duas vezes: está comprando, uma a uma, as dívidas dos mineiros que libertou. Faltam onze.',
+  'Hilde, a Escudeira': 'Carregou o escudo de um cavaleiro por nove anos. Na única batalha que importava, ele fugiu, e ela segurou a ponte de Vau-Cinzento sozinha até o amanhecer. Ele ganhou a medalha; ela, a conta do escudo rachado. Desde então só aceita pagamento adiantado, nunca carrega o escudo de ninguém e tem uma regra simples: quem fica ao lado dela na linha de frente nunca fica sozinho.',
+  'Vex Sombra-Leve': 'O melhor batedor de carteiras do porto, até roubar a bolsa errada: dentro havia uma carta de amor que uma viúva escrevera ao marido já morto na guerra e nunca tivera coragem de levar ao túmulo. Vex atravessou o reino em dois anos para deixá-la no lugar certo. Voltou diferente. Ainda rouba, mas só de quem merece, e guarda todas as cartas que encontra numa caixa de lata, à espera de dono.',
+  'Tobias "Dedos"': 'Ilusionista de feira que jurava ter dedos encantados, até perder dois deles numa mesa de cartas para um barão que trapaceava melhor. Aprendeu a lançar facas com a mão que sobrou inteira e ganhou uma paciência que assusta. Diz que está juntando ouro para "comprar a mão de volta". Ninguém sabe se é piada. O barão, dizem, já não dorme bem.',
+  'Aurélio, o Pálido': 'Passou cento e quarenta anos catalogando livros na Biblioteca Submersa de Lethien, até perceber que tinha esquecido a cor do sol. Saiu em "pesquisa de campo" e descobriu que, fora das páginas, a magia queima, explode e às vezes salva gente. Ainda toma notas no meio das lutas, com uma pena que nunca seca. Uma dessas notas de rodapé, sobre a fraqueza de um troll, já salvou um grupo inteiro.',
+  'Ysolde Cinzaluz': 'Nasceu com chifres numa aldeia que, numa noite de medo, ateou fogo à casa da família. Ela sobreviveu porque as chamas não a tocaram, e foi ali, no meio delas, que aprendeu a conversar com o fogo. Não guarda ódio. Todo inverno manda moedas ao velho padeiro que a escondeu dentro do forno frio naquela noite. É o único nome que ela pronuncia com cuidado.',
+  'Irmão Caedmon': 'Foi carrasco do rei por vinte anos. No dia em que se recusou a executar uma menina de doze anos acusada de bruxaria, perdeu o cargo, o nome de família e o cabelo, raspado em praça pública como marca de vergonha. Nunca deixou crescer de novo. Hoje só ergue o martelo para defender, e não deixa inimigo caído sem oferecer uma última oração. Ninguém pediu. Ele faz mesmo assim.',
+  'Maren da Aurora': 'Parteira das minas por quarenta anos: trouxe ao mundo metade dos anões de Fundo-Velho, inclusive o rei atual. Quando o neto mais novo sumiu numa expedição ao sul, ela pendurou o avental, trançou o cabelo para a estrada e pegou o martelo do falecido marido. Cura cada aliado como se fosse um de seus bebês, e bate nos inimigos como se eles tivessem acordado as crianças.',
+  'Fen Musgo-Velho': 'Dormiu quinze anos enraizado sob um carvalho, ouvindo a floresta conversar. Acordou com musgo nos ombros e a notícia de que a Mata de Ervabranca fora vendida, árvore por árvore, para virar lenha de fundição. Desde então trabalha por moeda para comprá-la de volta, na mesma ordem em que foi vendida. Já recuperou trinta e duas árvores. Sabe o nome de todas.',
+  'Ilsa dos Carvalhos': 'Cozinheira de estalagem na beira da floresta, fazia um ensopado tão bom que os ursos vinham bater na porta dos fundos. Um dia um deles ficou para o inverno e, em troca da comida, ensinou a ela tudo o que sabia. Ilsa carrega até hoje uma panela amassada nas costas e uma convicção inabalável: nenhum contrato no mundo vale uma refeição fria.',
+  'Líria Quatro-Cordas': 'O alaúde dela tinha cinco cordas, e a quinta era a da irmã gêmea, que tocava com ela em todas as feiras. Depois da febre daquele verão, Líria nunca mais pôs a quinta corda. Toca uma canção que a irmã deixou pela metade e, a cada batalha que sobrevive, compõe um verso novo para ela. Diz que só vai terminá-la quando encontrar um final que valha a pena. Ainda não encontrou.',
+  'Cássio Vozdouro': 'Era o arauto da corte que leu em voz alta, firme e sem tremer, uma declaração de guerra que ele sabia ser falsa. Naquela mesma noite abandonou o posto e passou a cantar pelas tavernas a versão verdadeira. Tem a cabeça a prêmio em duas províncias e a voz mais bonita de três. Quem o contrata ganha um bardo; quem o trai ganha uma canção.',
+};
+function mcHist(name) { const t = MERC_HIST[name]; return t ? `<details class="mc-hist"><summary>A história de ${esc(String(name).split(/[ ,]/)[0].replace(/"/g, ''))}</summary><p>${t}</p></details>` : ''; }
+
+// ===== Rolagem manual dos dados em combate =====
+// O jogador rola o d20 do ataque (ou os dados do poder) e esses valores são os usados na ação.
+const DiceQ = {};
+const _dqRoll = rollDie;
+rollDie = function (sides) { const q = DiceQ[sides | 0]; if (q && q.length) return q.shift(); return _dqRoll(sides); };
+const dqClear = () => { for (const k in DiceQ) delete DiceQ[k]; };
+const D20_KINDS = new Set(['attack', 'attack-spell', 'rays', 'spirit']);
+const DMG_KINDS = new Set(['area', 'moonbeam', 'storm', 'whispers', 'sleep', 'heal', 'heal-self', 'mass-heal', 'auto', 'breath']);
+const NEEDS_T = new Set(['attack', 'attack-spell', 'restrain', 'rays', 'area', 'moonbeam', 'storm', 'spirit', 'whispers']);
+function dqSpecs(n, s, who) { return Array.from({ length: Math.min(n, 10) }, () => ({ s, who })); }
+function dqParse(f) { const m = String(f || '').match(/^(\d*)d(\d+)/); return m ? { n: m[1] === '' ? 1 : +m[1], s: +m[2] } : null; }
+function diceGate(action, arg) {
+  const c = getCombat(); const me = c && pcTurnEntity();
+  if (dqAuto || !c || c.over || !me || c.autoEnding || c._lgWait) return null;
+  const ch = charOf(me); if (!ch || ch.merc) return null;
+  if (State.settings?.manualDice === false) return null;
+  const who = me.name;
+  const weapon = () => { const info = weaponAttackInfo(ch); return { title: `${me.name} ataca`, label: `Ataque com ${info.name || 'a arma'}`, dice: dqSpecs(1, 20, who), hint: `Some +${info.bonus} e compare com a CA do alvo.` }; };
+  if (action === 'attack') {
+    if (me.actionUsed) return null;
+    const n = targetsFor(c, me, weaponAttackInfo(ch).reach).length;
+    return n === 1 ? weapon() : null;
+  }
+  if (action === 'attack-t') return me.actionUsed ? null : weapon();
+  const abilityG = (id, hasTarget) => {
+    const a = ABILITIES[id]; if (!a) return null;
+    if (!abilityState(ch, me, id).ok) return null;
+    if (NEEDS_T.has(a.kind) && !hasTarget) { const reach = a.kind === 'attack' ? weaponAttackInfo(ch).reach : (a.reach || 6); if (targetsFor(c, me, reach).length !== 1) return null; }
+    if (a.kind === 'attack') return { ...weapon(), title: `${me.name}: ${a.name}`, label: a.name };
+    if (id === 'chama-sagrada') { const p = dqParse(scaleDice(a.dice, ch.level)); return p && { title: `${me.name}: ${a.name}`, label: `Dano de ${a.name}`, dice: dqSpecs(p.n, p.s, who), hint: 'O alvo ainda tenta resistir.' }; }
+    if (D20_KINDS.has(a.kind)) { const n = a.kind === 'rays' ? (a.hits || 3) : 1; return { title: `${me.name}: ${a.name}`, label: n > 1 ? `${n} ataques mágicos` : 'Ataque mágico', dice: dqSpecs(n, 20, who), hint: 'Some o bônus de magia e compare com a CA.' }; }
+    if (DMG_KINDS.has(a.kind)) {
+      let f = a.dice; if (id === 'sussurros-dissonantes') f = ch.level >= 7 ? '5d6' : '3d6'; else if (a.kind === 'breath') f = scaleDice(a.dice, ch.level);
+      const p = dqParse(f); if (!p) return null;
+      const n = a.kind === 'auto' ? p.n * (id === 'misseis' ? 3 + Math.max(0, Math.floor((ch.level - 1) / 2)) : (a.hits || 3)) : p.n;
+      const heal = /heal/.test(a.kind);
+      return { title: `${me.name}: ${a.name}`, label: heal ? 'Dados de cura' : 'Dados de dano', dice: dqSpecs(n, p.s, who), hint: heal ? '' : 'Os inimigos ainda rolam a resistência deles.' };
+    }
+    return null;
+  };
+  if (action === 'ability') return abilityG(arg, false);
+  if (action === 'target') { const p = c.pending; if (!p) return null; return p.type === 'attack' ? weapon() : abilityG(p.id, true); }
+  return null;
+}
+let dqBypass = false, dqAuto = 0;
+for (const fn of ['autoHeroAct', 'autoHeroOne']) {
+  if (typeof window[fn] !== 'function') continue;
+  const orig = window[fn];
+  window[fn] = function () { dqAuto++; try { return orig.apply(this, arguments); } finally { dqAuto--; } };
+}
+function dqRun(g, run) {
+  openRoll({
+    title: g.title,
+    intro: `<p class="drop-cap">${g.label}. Toque em <strong>Rolar</strong> e lance os dados.${g.hint ? ' ' + g.hint : ''}</p>`,
+    dice: g.dice, rollLabel: g.dice.length > 1 ? `Rolar ${g.dice.length} dados` : `Rolar o d${g.dice[0].s}`, cancelable: true,
+    resolve: (vals) => {
+      const d20 = g.dice[0].s === 20 && g.dice.length === 1 ? vals[0] : null;
+      const head = d20 === 20 ? 'Vinte natural!' : d20 === 1 ? 'Um natural…' : `Saiu ${vals.join(' + ')}${vals.length > 1 ? ' = ' + vals.reduce((a, b) => a + b, 0) : ''}`;
+      return { outcome: d20 === 20 ? 'sucesso' : d20 === 1 ? 'falha' : '', headline: head };
+    },
+    doneLabel: 'Resolver a ação',
+    onDone: (vals) => {
+      dqClear(); g.dice.forEach((d, i) => { (DiceQ[d.s] = DiceQ[d.s] || []).push(vals[i]); });
+      dqBypass = true; try { run(); } finally { dqBypass = false; dqClear(); }
+    },
+  });
+}
+const _dqHandle = handleCombatAction;
+handleCombatAction = function (action, arg) {
+  if (!dqBypass && (action === 'attack' || action === 'ability')) {
+    const g = diceGate(action, arg);
+    if (g) return dqRun(g, () => _dqHandle(action, arg));
+  }
+  return _dqHandle.apply(this, arguments);
+};
+const _dqChoose = chooseTarget;
+chooseTarget = function (target) {
+  if (!dqBypass) { const g = diceGate('target'); if (g) return dqRun(g, () => _dqChoose(target)); }
+  return _dqChoose.apply(this, arguments);
+};
+const _dqAttack = actAttack;
+actAttack = function (target) {
+  if (!dqBypass && target) { const g = diceGate('attack-t'); if (g) return dqRun(g, () => _dqAttack(target)); }
+  return _dqAttack.apply(this, arguments);
+};
+// mapa da cidade na proporção da pintura (2:1): o estandarte do Portão sobe para não ser cortado
+Object.assign(CITY_LOCATIONS.find(l => l.id === 'portao'), { y: 0.68, h: 0.2 });
 // ============================================================
 // FIM DO ARQUIVO — VALLIS: A CHAMA NEGRA
 // ============================================================
