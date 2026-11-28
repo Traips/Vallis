@@ -6715,6 +6715,11 @@ function combatTap(x, y) {
   const pc = L.proj ? stageCellAt(x, y) : null; if (L.proj && !pc) return;
   const gx = pc ? pc.gx : Math.floor((x - L.ox) / L.size), gy = pc ? pc.gy : Math.floor((y - L.oy) / L.size);
   if (gx < 0 || gy < 0 || gx >= GRID_COLS || gy >= GRID_ROWS) return;
+  return combatTapCell(gx, gy);
+}
+function combatTapCell(gx, gy) {
+  const c = getCombat(); const me = pcTurnEntity();
+  if (!c || !me) return;
   const occ = entityAt(c, gx, gy);
   if (occ && occ.team === 'enemies') { if (c.mode === 'target') chooseTarget(occ); else actAttack(occ); return; }
   if (occ) return;
@@ -16272,6 +16277,62 @@ attackRoll = function (c, attacker, target, opts = {}) {
   }
   return r;
 };
+
+// ===== Multiplayer: toques no tabuleiro do convidado vão para o anfitrião (antes rodavam só no celular dele) =====
+const _mpCellTap = combatTapCell;
+combatTapCell = function (gx, gy) {
+  if (typeof mpGuest === 'function' && mpGuest() && !MP.remote) {
+    const o = mpOwnerOfTurn(); if (o && o !== MP.myId) { mpCanAct(MP.myId); return; }
+    MP.host.send({ t: 'ctap', gx, gy }); return;
+  }
+  return _mpCellTap.apply(this, arguments);
+};
+if (typeof mpHostMsg === 'function') {
+  const _ctHost = mpHostMsg;
+  mpHostMsg = function (conn, m) {
+    if (m && m.t === 'ctap') {
+      const o = mpOwnerOfTurn(); if (o !== conn.peer) return;
+      MP.remote = true; try { _mpCellTap(m.gx | 0, m.gy | 0); } finally { MP.remote = false; }
+      mpBroadcastSoon(); return;
+    }
+    return _ctHost.apply(this, arguments);
+  };
+}
+// botões de combate do convidado: o anfitrião executa pela ação (não pelo texto do botão, que pode diferir entre celulares)
+if (typeof mpRunClick === 'function') {
+  const _ctRun = mpRunClick;
+  mpRunClick = function (m, who) {
+    const act = m?.data?.['data-combat'];
+    if (act && getCombat() && !getCombat().over) {
+      const o = mpOwnerOfTurn(); if (o && o !== who) { MP.conns.get(who)?.send({ t: 'toast', msg: `Agora é a vez de ${mpTurnName() || 'outro herói'}.` }); return; }
+      MP.remote = true; try { handleCombatAction(act, m.data['data-arg']); } finally { MP.remote = false; }
+      mpBroadcastSoon(); return;
+    }
+    return _ctRun.apply(this, arguments);
+  };
+}
+// ninguém fica preso: se o jogador da vez não rolar em 12 s, o anfitrião pode rolar por ele
+{
+  const _hostRoll = openRoll;
+  openRoll = function (opts) {
+    const r = _hostRoll.apply(this, arguments);
+    if (typeof mpHost === 'function' && mpHost() && RollState.remote) {
+      const pid = RollState.remote; const st = RollState;
+      setTimeout(() => {
+        if (RollState !== st || RollState.remote !== pid || RollState.values || !$('#modal-dice').classList.contains('open')) return;
+        const f = $('#dice-footer'); if (!f || f.querySelector('#roll-proxy')) return;
+        f.insertAdjacentHTML('beforeend', '<button type="button" class="btn btn-secondary" id="roll-proxy">Rolar no lugar dele</button>');
+        $('#roll-proxy').onclick = () => {
+          const vals = (RollState.spectDice || opts.dice).map(d => (d.tens ? (rollDie(10) - 1) * 10 : rollDie(d.s)));
+          svRemoteRolled(pid, vals);
+          const f2 = $('#dice-footer'); f2.innerHTML = '<button type="button" class="btn btn-primary" id="roll-proxy-ok">Continuar</button>';
+          $('#roll-proxy-ok').onclick = () => svRemoteDone(pid, true);
+        };
+      }, 12000);
+    }
+    return r;
+  };
+}
 // ===== Gerador de nomes de fantasia sombria (milhares de combinações, sem repetir) =====
 const NM = {
   humano: {
