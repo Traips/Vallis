@@ -16157,15 +16157,15 @@ function contractsHTML() {
   const card = (c) => {
     const reg = regionById(c.region)?.name || c.region; const here = State.campaign.region === c.region;
     return `<li class="act now"><span class="act-num">⚔</span> <strong>${esc(c.title)}</strong><ul>
-      <li class="done">Aceitar no Quadro de Contratos da Praça</li>
       <li class="${here ? 'done' : ''}">Viajar até ${esc(reg)}</li>
       <li>Vencer o combate do contrato na região: ${esc(foes(c))}</li>
       <li>Receber a recompensa: ${c.gold} ouro e ${c.xp} XP</li></ul></li>`;
   };
   const doneList = log.slice().reverse().map(c => `<li class="act done"><span class="act-num">✓</span> <strong>${esc(c.title)}</strong> <small>· ${esc(regionById(c.region)?.name || '')} · dia ${c.day} · +${c.gold} ouro</small></li>`).join('');
   const old = nDone - log.length;
+  if (!act.length && !nDone) return '';
   return `<div class="section-title">Contratos</div>
-    ${act.length ? `<ol class="j-acts j-contracts">${act.map(card).join('')}</ol>` : '<p class="j-none"><em>Nenhum contrato ativo. Aceite até dois no Quadro de Contratos, na Praça do Vale.</em></p>'}
+    ${act.length ? `<ol class="j-acts j-contracts">${act.map(card).join('')}</ol>` : ''}
     ${nDone ? `<details class="j-done"><summary>Concluídos (${nDone})</summary><ol class="j-acts">${doneList}${old > 0 ? `<li class="act done"><em>${old} contrato${old > 1 ? 's' : ''} de antes deste registro</em></li>` : ''}</ol></details>` : ''}`;
 }
 const _ctObjective = openObjective;
