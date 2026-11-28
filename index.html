@@ -3582,7 +3582,7 @@ function scaleEncounter(keys) {
   }
   return list.slice(0, 6);
 }
-const bossHpScale = () => { const ps = State.party; const w = Math.max(1, ps.filter(p => !p.merc).length + 0.5 * ps.filter(p => p.merc).length); return w === 1 ? 0.85 : 1 + 0.3 * (w - 1); }; // solo: −15%; +30% de PV por herói extra (o resto vem das ações lendárias)
+const bossHpScale = () => { const ps = State.party; const w = Math.max(1, ps.filter(p => !p.merc).length + 0.75 * ps.filter(p => p.merc).length); return w === 1 ? 0.85 : 1 + 0.3 * (w - 1); }; // solo: −15%; +30% de PV por herói extra (o resto vem das ações lendárias)
 
 // ---------- Tabelas d100 (dois d10: dezenas + unidades) ----------
 const LOOT_TABLE = [
@@ -14943,7 +14943,7 @@ Object.assign(ABILITIES.zombaria, { fx: 'spiral' }); Object.assign(ABILITIES.ins
 const unlockedAt = (char) => Object.entries(CLASS_LEVEL_ABILITIES[char?.playbook] || {}).filter(([l]) => +l <= (char?.level || 1)).map(([, id]) => id);
 const hasPw = (char, id) => !!char && charAbilityIds(char).includes(id);
 const _pwIds = charAbilityIds;
-charAbilityIds = function (char) { return [..._pwIds(char), ...unlockedAt(char)]; };
+charAbilityIds = function (char) { const extra = char?.merc ? Object.entries(CLASS_LEVEL_ABILITIES[char.playbook] || {}).filter(([l]) => +l <= Math.min(3, char.level || 1)).map(([, id]) => id) : unlockedAt(char); return [..._pwIds(char), ...extra]; };
 const _pwUsesMax = abilityUsesMax;
 abilityUsesMax = function (char, id) { const a = ABILITIES[id]; if (a?.fixedUses) return a.uses + (id === 'forma-selvagem' && char.level >= 6 ? 1 : 0); return _pwUsesMax(char, id); };
 /** Poderes que o herói ganha ao chegar a um nível. */
@@ -15342,14 +15342,16 @@ function autoHeroAct(stepDelay = 0) {
   step();
 }
 function autoHeroOne(c, me, ch) {
-  const foes = alive(c, 'enemies').sort((a, b) => dist(me, a) - dist(me, b) || a.hp - b.hp); if (!foes.length) return false;
+  const heroEs = ch.merc ? c.entities.filter(e => e.team === 'party' && !e.down && !charOf(e)?.merc) : [];
+  const threat = (f) => heroEs.length ? Math.min(...heroEs.map(h => dist(h, f))) : dist(me, f);
+  const foes = alive(c, 'enemies').sort((a, b) => threat(a) - threat(b) || dist(me, a) - dist(me, b) || a.hp - b.hp); if (!foes.length) return false;
   const ok = (id) => charAbilityIds(ch).includes(id) && abilityState(ch, me, id).ok;
   const hpr = me.hp / me.maxHp; const ally = woundedAlly(c); const allyR = ally ? ally.hp / ally.maxHp : 1;
   const fallen = c.entities.find(e => e.team === 'party' && e.down && !e.dead);
   const friends = partyLiving(c).length;
   const cluster = (f) => foes.filter(g => dist(f, g) <= 1).length;
   const best = foes.slice().sort((a, b) => cluster(b) - cluster(a) || b.hp - a.hp)[0];
-  const boss = foes.find(f => f.boss); const tgt = boss || foes[0];
+  const boss = foes.find(f => f.boss); const tgt = ch.merc ? foes[0] : (boss || foes[0]);
   const commons = foes.filter(f => !f.boss).length;
   const use = (id, t) => { const before = me.actionUsed + 2 * me.bonusUsed + (c.mode ? 4 : 0); useAbility(id, t); if (c.mode === 'target') { c.mode = null; c.pending = null; return false; } return (me.actionUsed + 2 * me.bonusUsed) !== before || !pcTurnEntity(); };
   if (!me.bonusUsed) {
@@ -15533,8 +15535,8 @@ const FEM_CLASS = { guerreiro: 'Guerreira', ladino: 'Ladina', mago: 'Maga', cler
 const FEM_ANC = { humano: 'Humana', elfo: 'Elfa', anao: 'Anã', halfling: 'Halfling', tiefling: 'Tiefling', dragonborn: 'Dragonborn' };
 const mercClass = (pb, name) => MERC_FEM.has(name) ? FEM_CLASS[pb] : PLAYBOOKS.find(p => p.id === pb)?.name || '';
 const mercAnc = (anc, name) => MERC_FEM.has(name) ? FEM_ANC[anc] : ANCESTRIES.find(a => a.id === anc)?.name || '';
-const mercLevel = () => Math.max(1, ...heroes().map(h => h.level));
-const mercDaily = (lvl = mercLevel()) => 4 + 6 * lvl;
+const mercLevel = () => Math.max(1, Math.max(1, ...heroes().map(h => h.level)) - 1);
+const mercDaily = (lvl = mercLevel()) => 3 + 5 * lvl;
 const MERC_DAYS = 3;
 function mercOffers() {
   const have = new Set(State.party.map(p => p.playbook)); const want = [];
@@ -15546,7 +15548,7 @@ function mercLevelTo(ch, lvl) {
   const die = classRules(ch).hitDie; const pb = PLAYBOOKS.find(p => p.id === ch.playbook); const key = ATTR_KEY_BY_NAME[pb.primaryAttr];
   while (ch.level < lvl) {
     ch.level++; if (ch.level % 4 === 0) ch.attributes[key] = Math.min(20, ch.attributes[key] + 2);
-    ch.hp.max += Math.max(1, Math.floor(die / 2) + 1 + mod(ch.attributes.con)); ch.proficiencyBonus = profBonus(ch.level);
+    ch.hp.max += Math.max(1, Math.floor(die / 2) + mod(ch.attributes.con)); ch.proficiencyBonus = profBonus(ch.level);
     ch.mana.max = maxMP(ch); ch.ac = computeAC(ch);
   }
   ch.xp = XP_TABLE[ch.level - 1] || 0;
@@ -15562,6 +15564,7 @@ function buildMerc(o) {
   cs.background = BACKGROUNDS[0].id; cs.equipment = pb.equipmentPackages[0];
   const ch = buildCharacterFromCreation(); resetCreationState();
   ch.name = o.name; ch.id = uuid(); ch.merc = true; ch.gold = 0;
+  ch.attributes[p] = Math.max(10, ch.attributes[p] - 1); // profissional comum, não um herói
   mercLevelTo(ch, mercLevel()); refreshAbilities(ch); ch.ac = computeAC(ch);
   ch.hp.current = ch.hp.max; ch.mana.current = ch.mana.max;
   return ch;
@@ -15928,6 +15931,20 @@ const _ajResist2 = racialResist;
 racialResist = function (char, type) {
   if (getCombat()?._halfSpell && State.party.includes(char)) return true;
   return _ajResist2.apply(this, arguments);
+};
+
+// ===== Mercenário de apoio: golpes de profissional comum (70% do dano) =====
+const _ajDmg = damageEntity;
+damageEntity = function (t, amt, ...rest) {
+  if (t?.team === 'enemies' && amt > 1) { const s = pcTurnEntity(); if (s && charOf(s)?.merc) amt = Math.max(1, Math.round(amt * 0.7)); }
+  return _ajDmg.call(this, t, amt, ...rest);
+};
+// Chefes do fim (Physeter, Sumo-Sacerdote, dragão) com mercenário no grupo: +10% de PV
+const _ajStart2 = startCombat;
+startCombat = function () {
+  const r = _ajStart2.apply(this, arguments); const c = getCombat();
+  if (c && State.party.some(p => p.merc)) c.entities.filter(e => ['physeter', 'sacerdote', 'dragao'].includes(e.monsterKey)).forEach(e => { e.hp = e.maxHp = Math.round(e.maxHp * 1.1); });
+  return r;
 };
 // ============================================================
 // FIM DO ARQUIVO — VALLIS: A CHAMA NEGRA
