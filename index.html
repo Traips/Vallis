@@ -1986,6 +1986,10 @@ body.mp-on .header-actions { gap: 4px; flex: none; }
 .wd-list li { display: flex; gap: 0.5rem; align-items: center; }
 .wd-ic { width: 36px; height: 36px; flex: none; }
 .mc-seal { width: 72px; height: 72px; align-self: center; margin-bottom: -0.2rem; }
+.bw-box { display: flex; flex-direction: column; align-items: center; gap: 0.6rem; text-align: center; }
+.bw-face { width: 112px; height: 112px; border-radius: 50%; object-fit: cover; border: 3px solid #b08028; box-shadow: 0 2px 8px rgba(60,30,10,0.35); }
+.bw-txt { font-style: italic; line-height: 1.5; margin: 0; }
+.bw-btns { justify-content: center; }
 </style>
 </head>
 <body>
@@ -15392,6 +15396,7 @@ checkCombatEnd = function () {
     const mercs = State.party.filter(p => p.merc);
     if (mercs.length) { State.party = State.party.filter(isHero); State.activeCharacterIndex = 0; lines.push(`${mercs.map(m => esc(m.name)).join(', ')} rompe${mercs.length > 1 ? 'm' : ''} o contrato e some${mercs.length > 1 ? 'm' : ''} na estrada`); }
     advanceTime(24);
+    if (heroes().length === 1 && !mercs.length) lines.push('no Templo, alguém comenta que Borin, no Grifo Cansado, conhece mercenários para quem luta sozinho');
     if (lines.length) addLogEntry(`<strong>O preço da derrota:</strong> ${lines.join('; ')}. Um dia inteiro se perdeu no caminho de volta.`, 'failure', { cat: 'combat' });
     const lr = State.currentScene.data?.lastResult; if (lr) lr.text += ` Ferimentos: ${fallen.map(ch => ch.injuries?.slice(-1)[0]?.name).filter(Boolean).join(', ') || 'nenhum'}. Trate-os no Templo ou descanse três noites.`;
     renderAll(); scheduleSave();
@@ -15604,6 +15609,26 @@ showHandoff = function (name) {
   if (heroes().length < 2 || State.party.some(p => p.merc && p.name === name)) return;
   return _wdHandoff.apply(this, arguments);
 };
+
+// ---------- Borin avisa o herói solitário antes das lutas mais duras ----------
+const BORIN_AVISOS = {
+  q6: { flag: 'aviso-torre', text: 'Um menino do Grifo Cansado alcança você na rua, sem fôlego, com um recado de Borin: "A Torre dos Magos? Dizem que um golem de pedra guarda a porta, e que já esmagou gente melhor armada que você. Ninguém entra lá sozinho e volta inteiro. Tenho uns conhecidos na mesa do canto que lutam por moeda. Passe na taverna antes de ir."' },
+  q10: { flag: 'aviso-covil', text: 'O menino do Grifo Cansado aparece de novo, com outro recado de Borin: "Kharzul. O dragão de verdade, não história de bardo. Nenhum herói sozinho volta daquele covil. Se for mesmo, leve alguém que segure o fogo com você. A mesa do canto ainda está lá."' },
+};
+function borinWarning() {
+  const q = currentQuest(); const av = BORIN_AVISOS[q.id] || (q.id === 'q11' ? BORIN_AVISOS.q10 : null);
+  if (!av || flag(av.flag) || heroes().length !== 1 || State.party.some(p => p.merc) || (typeof MP !== 'undefined' && MP.role)) return;
+  if (getCombat() || State.currentScene.type !== 'city' || State.campaign.region !== 'vale-ventos') return;
+  if (document.querySelector('.modal-overlay.open, #handoff.open, #title-page.open')) return;
+  setFlag(av.flag);
+  const img = SPRITE_DATA['p-borin'] ? `<img class="bw-face" src="${SPRITE_DATA['p-borin']}" alt="Borin">` : '';
+  showGenericModal('Um aviso de Borin', `<div class="bw-box">${img}<p class="bw-txt">${av.text}</p>
+    <div class="mc-btns bw-btns"><button type="button" class="btn btn-primary" id="bw-go">Ver os mercenários</button><button type="button" class="btn btn-secondary" id="bw-no">Seguir sozinho</button></div></div>`);
+  $('#bw-go').onclick = () => { closeModal('#modal-generic'); selectCityLocation('taverna'); setTimeout(openMercs, 250); };
+  $('#bw-no').onclick = () => { closeModal('#modal-generic'); addLogEntry('Você agradece o conselho de Borin e decide seguir sozinho.', 'system'); scheduleSave(); };
+}
+const _bwRender = renderAll;
+renderAll = function () { const r = _bwRender.apply(this, arguments); setTimeout(borinWarning, 700); return r; };
 
 // ============================================================
 // PARTE 43: ANIMAÇÕES DOS PODERES
