@@ -12261,6 +12261,11 @@ drawToken = function (ctx, e, cx, cy, r, { current = false, target = false } = {
   ctx.fillStyle = 'rgba(245,235,210,0.9)'; ctx.fillRect(cx - bw / 2, by, bw, 4);
   ctx.fillStyle = pct > 0.5 ? '#4f8a3a' : pct > 0.25 ? '#c9902a' : '#b8302a'; ctx.fillRect(cx - bw / 2, by, bw * pct, 4);
   ctx.strokeStyle = INK; ctx.lineWidth = 0.8; ctx.strokeRect(cx - bw / 2, by, bw, 4);
+  { // nome sob a barra de vida (Esqueleto 1, Esqueleto 2…)
+    let nm = String(e.name || ''); if (e.team === 'party' && nm.length > 10) nm = nm.split(/[ ,]/)[0]; if (nm.length > 18) nm = nm.split(/[ ,]/)[0] + (nm.match(/\d+$/) ? ' ' + nm.match(/\d+$/)[0] : '');
+    const fs = clamp(Math.round(r * 0.36), 9, 13);
+    (window._tokLabels = window._tokLabels || []).push([nm, cx, by + 6 + fs, { font: `${e.boss ? 'bold ' : ''}${fs}px ${FONT_FELL}`, color: e.team === 'party' ? '#1f3f6a' : PIG.vermEsc }]);
+  }
   const tags = [];
   if (e.cond?.asleep) tags.push('Zz'); if (e.cond?.restrained) tags.push('preso'); if (e.cond?.dodging) tags.push('guarda'); if (e.cond?.shielded) tags.push('escudo'); if (e.cond?.hidden) tags.push('oculto');
   if (tags.length) textWithHalo(ctx, tags.join(' '), cx, cy - r * 1.15, { font: `italic 10px ${FONT_FELL}`, color: PIG.vermEsc });
@@ -14871,6 +14876,7 @@ function paintStage(c, prep) {
     const r = figH / 3.1;
     drawToken(ctx, e, fx, fy - r * 0.95, r, { current: e === cur, target: targetable.includes(e) });
   });
+  (window._tokLabels || []).forEach(([t, x, y, o]) => textWithHalo(ctx, t, x, y, o)); window._tokLabels = [];
   if (typeof drawFx === 'function') drawFx(ctx, J, w, h, P, c);
   // números flutuantes (dano/cura)
   const nowT = performance.now();
