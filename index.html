@@ -6195,7 +6195,7 @@ function beginTurn() {
   }
   const ent = currentEntity(c);
   if (!ent) return;
-  ['dodging', 'shielded'].forEach(k => { delete ent.cond[k]; }); // 'oculto' dura até o próximo ataque do herói
+  ['dodging', 'shielded', 'prone'].forEach(k => { delete ent.cond[k]; }); // 'oculto' dura até o próximo ataque do herói
   ent.actionUsed = false; ent.bonusUsed = false; ent.moveLeft = ent.speed; ent.sneakUsed = false;
   c.mode = null; c.pending = null;
   // Adormecido ou preso: perde o turno
@@ -12267,7 +12267,7 @@ drawToken = function (ctx, e, cx, cy, r, { current = false, target = false } = {
     (window._tokLabels = window._tokLabels || []).push([nm, cx, by + 6 + fs, { font: `${e.boss ? 'bold ' : ''}${fs}px ${FONT_FELL}`, color: e.team === 'party' ? '#1f3f6a' : PIG.vermEsc }]);
   }
   const tags = [];
-  if (e.cond?.asleep) tags.push('Zz'); if (e.cond?.restrained) tags.push('preso'); if (e.cond?.dodging) tags.push('guarda'); if (e.cond?.shielded) tags.push('escudo'); if (e.cond?.hidden) tags.push('oculto');
+  if (e.cond?.asleep) tags.push('Zz'); if (e.cond?.restrained) tags.push('preso'); if (e.cond?.dodging) tags.push('guarda'); if (e.cond?.shielded) tags.push('escudo'); if (e.cond?.hidden) tags.push('oculto'); if (e.cond?.prone) tags.push('caído');
   if (tags.length) textWithHalo(ctx, tags.join(' '), cx, cy - r * 1.15, { font: `italic 10px ${FONT_FELL}`, color: PIG.vermEsc });
   ctx.restore();
 };
@@ -15120,7 +15120,7 @@ function pwGuardianPulse(c, me, char, first = false) {
 attackRoll = function (c, attacker, target, { bonus, dice, dmgBonus = 0, label, extra = [], ranged = false }) {
   const ach = attacker.team === 'party' ? charOf(attacker) : null;
   const assassin = ach && hasPw(ach, 'assassinar') && c.round === 1 && target.team === 'enemies' && !target.acted;
-  const adv = cond(target, 'restrained') || cond(target, 'asleep') || cond(attacker, 'hidden') || assassin;
+  const adv = cond(target, 'restrained') || cond(target, 'asleep') || cond(target, 'prone') || cond(attacker, 'hidden') || assassin;
   const dis = cond(target, 'dodging') || cond(target, 'hidden') || cond(attacker, 'mocked');
   const r1 = rollDie(20), r2 = (adv || dis) ? rollDie(20) : null;
   const face = r2 == null ? r1 : adv && !dis ? Math.max(r1, r2) : dis && !adv ? Math.min(r1, r2) : r1;
@@ -16183,6 +16183,46 @@ openObjective = function () {
   const side = [...body.querySelectorAll('.section-title')].find(t => t.textContent.includes('Missões secundárias'));
   const box = document.createElement('div'); box.className = 'j-contracts-box'; box.innerHTML = contractsHTML();
   if (side) { side.before(box); if (!body.querySelector('.j-side li')) { side.remove(); body.querySelector('.j-side')?.remove(); } } else body.prepend(box);
+  return r;
+};
+
+// ===== Erros desastrosos (1 natural no ataque) têm consequência =====
+const FUMBLES = [
+  { w: 2, name: 'Tropeça e cai', run: (c, a) => { a.cond.prone = 1; return 'vai ao chão: os inimigos atacam com vantagem até o próximo turno'; } },
+  { w: 2, name: 'Perde o equilíbrio', run: (c, a) => { a.moveLeft = 0; a.bonusUsed = true; return 'perde o movimento e a ação bônus deste turno'; } },
+  { w: 1, name: 'Golpe desviado', run: (c, a, t, o) => {
+    const ally = c.entities.find(e => e.team === a.team && e !== a && !e.down && dist(e, a) <= 1);
+    const r = rollF(o.ranged ? '1d4' : (String(o.dice || '1d6').match(/^\d*d\d+/) || ['1d6'])[0]);
+    const who = ally || a; const d = Math.max(1, Math.ceil(r.total / 2));
+    damageEntity(who, d); floatText(who, `-${d}`, '#b8302a');
+    return ally ? `erra feio e o golpe acerta ${esc(ally.name)}: ${d} de dano` : `erra feio e o golpe volta contra si: ${d} de dano`;
+  } },
+  { w: 1, name: 'Ferida própria', run: (c, a, t, o) => {
+    const d = rollF('1d4').total; damageEntity(a, d); floatText(a, `-${d}`, '#b8302a');
+    const ch = charOf(a); let pm = '';
+    if (o.ranged && ch?.mana?.current > 0) { ch.mana.current--; pm = ' e perde 1 PM (a magia se volta contra quem a lançou)'; }
+    return `se fere: ${d} de dano${pm}`;
+  } },
+];
+const _fbAttack = attackRoll;
+attackRoll = function (c, attacker, target, opts = {}) {
+  const r = _fbAttack.apply(this, arguments);
+  if (r && !r.hit && r.face === 1 && attacker && !attacker.down && getCombat() === c) {
+    if (attacker.team !== 'party') {
+      attacker.cond.prone = 1;
+      const t = `<strong>Erro desastroso de ${esc(attacker.name)}:</strong> tropeça e cai. Ataquem com vantagem até o próximo turno dele!`;
+      addLogEntry(t, 'critical', { cat: 'combat' }); floatText(attacker, 'caído!', '#b8302a');
+      if (c.lastRoll) c.lastRoll.text += ` ${t}`;
+    } else {
+      const tot = FUMBLES.reduce((s, f) => s + f.w, 0); let k = rollDie(tot); const f = FUMBLES.find(x => (k -= x.w) <= 0) || FUMBLES[0];
+      const what = f.run(c, attacker, target, opts);
+      const t = `<strong>Erro desastroso — ${f.name}:</strong> ${esc(attacker.name)} ${what}.`;
+      addLogEntry(t, 'failure', { cat: 'combat' }); floatText(attacker, f.name, '#b8302a');
+      if (c.lastRoll) c.lastRoll.text += ` ${t}`;
+      showToast(`${f.name}!`, 'error', 2200);
+    }
+    renderAll();
+  }
   return r;
 };
 // ============================================================
