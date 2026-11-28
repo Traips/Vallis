@@ -14968,7 +14968,7 @@ useAbility = function (id, target) {
     if (me && a?.fx && after !== used0) {   // a habilidade aconteceu: anima
       const tgt = target || c.pending?.target || (heal0 ? null : alive(c, 'enemies').sort((x, y) => dist(me, x) - dist(me, y))[0]);
       if (a.fx === 'heal' && heal0) fxPlay('heal', heal0); else if (['ring', 'shadow'].includes(a.fx) || a.kind === 'bless' || a.kind === 'inspire') fxPlay(a.fx, me);
-      else if (id === 'misseis') alive(c, 'enemies').slice(0, 3).forEach((t, i) => fxPlay('missile', t, { from: me, delay: i * 120 }));
+      else if (id === 'misseis') alive(c, 'enemies').sort((x, y) => x.hp - y.hp).flatMap(t => [t, t, t]).slice(0, ABILITIES.misseis.hits || 3).forEach((t, i) => fxPlay('missile', t, { from: me, delay: i * 120 }));
       else if (id === 'sono') alive(c, 'enemies').forEach(t => cond(t, 'asleep') && fxPlay('smoke', t));
       else if (tgt) fxPlay(a.fx, tgt, { from: me });
     }
