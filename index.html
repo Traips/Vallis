@@ -15195,7 +15195,7 @@ const LEGEND = (n) => n <= 2 ? 1 : 2;
 const _pwBegin = beginTurn;
 beginTurn = function () {
   const c0 = getCombat();
-  if (c0 && c0.round === 1 && !c0._legendInit) { c0._legendInit = true; c0.entities.filter(e => e.boss).forEach(e => { e.legendMax = LEGEND(partyWeight(false)); e.legend = e.legendMax; }); }
+  if (c0 && c0.round === 1 && !c0._legendInit) { c0._legendInit = true; c0.entities.filter(e => e.boss).forEach(e => { e.legendMax = LEGEND(partyWeight(false)) + (e._legBonus || 0); e.legend = e.legendMax; }); }
   _pwBegin();
   const c = getCombat(); const ent = c && currentEntity(c);
   if (!ent || c.over) return;
@@ -15988,6 +15988,23 @@ damageEntity = function (t, amt, ...rest) {
   const r = _bxDmg2.call(this, t, amt, ...rest);
   const c = getCombat();
   if (c && t?.monsterKey === 'bruxa' && !t._coro && t.hp > 0 && before > t.maxHp / 2 && t.hp <= t.maxHp / 2) { t._coro = true; bxSummon(c, t); }
+  return r;
+};
+
+// ===== Chefes contra grupos grandes (2+ heróis) =====
+const GROUP_BOSS = { hpPer: 0.5, atkFrom: 3 };
+const _gbStart = startCombat;
+startCombat = function () {
+  const r = _gbStart.apply(this, arguments); const c = getCombat();
+  const h = heroes().length;
+  if (c && h >= 2) c.entities.filter(e => e.team === 'enemies' && e.boss).forEach(e => {
+    const w = h + 0.75 * State.party.filter(p => p.merc).length;
+    const k = (1 + (h >= 4 ? 0.75 : h >= 3 ? 0.65 : GROUP_BOSS.hpPer) * (w - 1)) / (1 + 0.3 * (w - 1));
+    const adj = { physeter: 1.25, sacerdote: 1.3, golem: h >= 3 ? 0.85 : 1 }[e.monsterKey] || 1;
+    e.hp = e.maxHp = Math.round(e.maxHp * k * adj);
+    if (h >= GROUP_BOSS.atkFrom) { e.atk += 1; e.ac += 1; }
+    if (h >= 4) { e._legBonus = 1; }
+  });
   return r;
 };
 // ============================================================
