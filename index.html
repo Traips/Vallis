@@ -15551,13 +15551,13 @@ function openMercs() {
   const cur = State.party.filter(p => p.merc);
   const canHire = heroes().length <= 2 && !cur.length && State.party.length < CONFIG.maxParty;
   const lvl = mercLevel(); const first = !State.campaign.flags?.['merc-favor'];
-  let price = first ? 10 : mercDaily(lvl) * MERC_DAYS; const credit = !first && partyGold() < price; if (credit) price = partyGold();
+  const price = first ? 10 : mercDaily(lvl) * MERC_DAYS;
   const face = (pb, anc, name) => { const k = heroFaceKey({ playbook: pb, ancestry: anc, merc: true, name }); return k ? `<img class="mc-face" src="${SPRITE_DATA[k]}" alt="">` : ''; };
   const body = cur.length ? cur.map(m => `<div class="mc-card">${face(m.playbook, m.ancestry, m.name)}<div class="mc-info"><strong>${esc(m.name)}</strong><span class="mc-sub">${esc(mercClass(m.playbook, m.name))} · ${esc(mercAnc(m.ancestry, m.name))} · nível ${m.level}</span>
       <span class="mc-desc">Contrato até o dia ${m.mercUntil}. Hoje é o dia ${State.campaign.worldDay}.</span>
       <div class="mc-btns"><button type="button" class="btn btn-primary" data-mc-renew="${m.id}">Renovar 3 dias · ${mercDaily(lvl) * MERC_DAYS} PO</button><button type="button" class="btn btn-secondary" data-mc-fire="${m.id}">Dispensar</button></div></div></div>`).join('')
     : !canHire ? '<p class="cfg-p">Borin balança a cabeça: "Um grupo desse tamanho não precisa de mercenário. E nenhum aceita dividir o saque com tanta gente."</p>'
-    : `<p class="cfg-p">"Gente que luta por moeda, mas luta bem", diz Borin, apontando a mesa do canto. Contrato de ${MERC_DAYS} dias. ${first ? '<strong>O primeiro sai por 10 PO: um deles me deve um favor.</strong>' : ''}${credit ? `<strong>"Bolsa leve, hein? Pague o que tem (${price} PO) e eu fio o resto. Quem salva Vallis paga depois."</strong>` : ''}</p>` +
+    : `<p class="cfg-p">"Gente que luta por moeda, mas luta bem", diz Borin, apontando a mesa do canto. Contrato de ${MERC_DAYS} dias. ${first ? '<strong>O primeiro sai por 10 PO: um deles me deve um favor.</strong>' : ''}</p>` +
       mercOffers().map((o, i) => `<div class="mc-card">${face(o.pb, o.anc, o.name)}<div class="mc-info"><strong>${esc(o.name)}</strong><span class="mc-sub">${esc(mercClass(o.pb, o.name))} · ${esc(mercAnc(o.anc, o.name))} · nível ${lvl}</span>
         <span class="mc-desc">${MERC_PITCH[o.pb]}</span><div class="mc-btns"><button type="button" class="btn btn-primary" data-mc-hire="${i}">Contratar · ${price} PO</button></div></div></div>`).join('');
   $('#generic-modal-title').textContent = 'Mercenários do Grifo Cansado';
@@ -15839,23 +15839,6 @@ actPotion = function () {
   }
   return _ajPotion.apply(this, arguments);
 };
-// Mercenário em turno automático bebe poção do grupo quando abaixo de 1/3
-if (typeof autoHeroOne === 'function') {
-  const _ajAuto = autoHeroOne;
-  autoHeroOne = function (c, me) {
-    const ch = charOf(me);
-    if (ch?.merc && !me.bonusUsed && me.hp < me.maxHp / 3) {
-      const donor = State.party.find(p => p.inventory?.some(i => i.name === 'Poção de Cura'));
-      if (donor) {
-        const p = donor.inventory.find(i => i.name === 'Poção de Cura'); removeOne(donor, p);
-        const r = rollF('2d4+2'); const got = healEntity(me, r.total); me.bonusUsed = true;
-        addLogEntry(`${esc(me.name)} pega uma Poção de Cura da bolsa de ${esc(donor.name)}: <strong>+${got} PV</strong>.`, 'success', { cat: 'combat' });
-      }
-    }
-    return _ajAuto.apply(this, arguments);
-  };
-}
-
 // 2) XP do grupo: cada herói recebe uma fração maior (grupos não ficam para trás)
 const XP_SHARE = [0, 1.45, 1.2, 1.05, 0.95, 0.9, 0.85];
 const _ajVictory = onCombatVictory;
