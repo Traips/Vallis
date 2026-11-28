@@ -2025,6 +2025,11 @@ body.mp-on .header-actions { gap: 4px; flex: none; }
 .mc-hist summary::before { content: '❦ '; }
 .mc-hist[open] summary::before { content: '❧ '; }
 .mc-hist p { margin: 0.3rem 0 0; font-size: 0.92rem; line-height: 1.4; text-align: justify; }
+.j-contracts .act-num { background: var(--sangue, #8b1a1a); }
+.j-done { margin: 0.2rem 0 0.6rem; }
+.j-done summary { cursor: pointer; display: inline-block; padding: 0.25rem 0.8rem; border: 1px solid var(--borda); border-radius: 6px; font-variant: small-caps; background: rgba(255,250,235,0.7); }
+.j-done[open] summary { margin-bottom: 0.3rem; }
+.j-none { margin: 0.2rem 0 0.6rem; font-size: 0.92rem; }
 </style>
 </head>
 <body>
@@ -16134,6 +16139,44 @@ closeDialogue = function () {
   State._afterDlg = null; State._afterDlgLabel = null;
   if (next) { if (State.currentScene.type === 'dialogue') { const back = State.currentScene.data.returnTo || { type: 'city', data: {} }; State.currentScene = { type: back.type, data: { ...(back.data || {}), lastResult: null } }; } next(); renderAll(); scheduleSave(); return; }
   return _adClose.apply(this, arguments);
+};
+
+// ===== Contratos no Diário, como missões, com etapas e caixas de seleção =====
+const _ctFinish = finishContract;
+finishContract = function (id) {
+  const c = (saga().bounties?.list || []).find(x => x.id === id);
+  const was = c && !c.done;
+  const r = _ctFinish.apply(this, arguments);
+  if (was && c.done) { const s = saga().side; (s.contratosLog = s.contratosLog || []).push({ title: c.title, region: c.region, gold: c.gold, xp: c.xp, day: State.campaign.worldDay }); scheduleSave(); }
+  return r;
+};
+function contractsHTML() {
+  const s = saga(); const act = (s.bounties?.list || []).filter(b => b.accepted && !b.done);
+  const log = s.side.contratosLog || []; const nDone = s.side.contratos || 0;
+  const foes = (c) => { const n = {}; c.foes.forEach(k => { const nm = MONSTERS[k]?.name || k; n[nm] = (n[nm] || 0) + 1; }); return Object.entries(n).map(([k, v]) => v > 1 ? `${v} × ${k}` : k).join(', '); };
+  const card = (c) => {
+    const reg = regionById(c.region)?.name || c.region; const here = State.campaign.region === c.region;
+    return `<li class="act now"><span class="act-num">⚔</span> <strong>${esc(c.title)}</strong><ul>
+      <li class="done">Aceitar no Quadro de Contratos da Praça</li>
+      <li class="${here ? 'done' : ''}">Viajar até ${esc(reg)}</li>
+      <li>Vencer o combate do contrato na região: ${esc(foes(c))}</li>
+      <li>Receber a recompensa: ${c.gold} ouro e ${c.xp} XP</li></ul></li>`;
+  };
+  const doneList = log.slice().reverse().map(c => `<li class="act done"><span class="act-num">✓</span> <strong>${esc(c.title)}</strong> <small>· ${esc(regionById(c.region)?.name || '')} · dia ${c.day} · +${c.gold} ouro</small></li>`).join('');
+  const old = nDone - log.length;
+  return `<div class="section-title">Contratos</div>
+    ${act.length ? `<ol class="j-acts j-contracts">${act.map(card).join('')}</ol>` : '<p class="j-none"><em>Nenhum contrato ativo. Aceite até dois no Quadro de Contratos, na Praça do Vale.</em></p>'}
+    ${nDone ? `<details class="j-done"><summary>Concluídos (${nDone})</summary><ol class="j-acts">${doneList}${old > 0 ? `<li class="act done"><em>${old} contrato${old > 1 ? 's' : ''} de antes deste registro</em></li>` : ''}</ol></details>` : ''}`;
+}
+const _ctObjective = openObjective;
+openObjective = function () {
+  const r = _ctObjective.apply(this, arguments);
+  const body = document.querySelector('#generic-modal-body .journal'); if (!body) return r;
+  body.querySelectorAll('.j-side li').forEach(li => { if (li.querySelector('strong')?.textContent === 'Contratos') li.remove(); });
+  const side = [...body.querySelectorAll('.section-title')].find(t => t.textContent.includes('Missões secundárias'));
+  const box = document.createElement('div'); box.className = 'j-contracts-box'; box.innerHTML = contractsHTML();
+  if (side) { side.before(box); if (!body.querySelector('.j-side li')) { side.remove(); body.querySelector('.j-side')?.remove(); } } else body.prepend(box);
+  return r;
 };
 // ============================================================
 // FIM DO ARQUIVO — VALLIS: A CHAMA NEGRA
