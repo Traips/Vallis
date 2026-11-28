@@ -2030,6 +2030,7 @@ body.mp-on .header-actions { gap: 4px; flex: none; }
 .j-done summary { cursor: pointer; display: inline-block; padding: 0.25rem 0.8rem; border: 1px solid var(--borda); border-radius: 6px; font-variant: small-caps; background: rgba(255,250,235,0.7); }
 .j-done[open] summary { margin-bottom: 0.3rem; }
 .j-none { margin: 0.2rem 0 0.6rem; font-size: 0.92rem; }
+.j-reward { margin: 0.25rem 0 0 2.4rem; font-size: 0.92rem; }
 </style>
 </head>
 <body>
@@ -16159,7 +16160,7 @@ function contractsHTML() {
     return `<li class="act now"><span class="act-num">⚔</span> <strong>${esc(c.title)}</strong><ul>
       <li class="${here ? 'done' : ''}">Viajar até ${esc(reg)}</li>
       <li>Vencer o combate do contrato na região: ${esc(foes(c))}</li>
-      <li>Receber a recompensa: ${c.gold} ouro e ${c.xp} XP</li></ul></li>`;
+      </ul><p class="j-reward"><strong>Recompensas:</strong> ${c.gold} ouro e ${c.xp} XP</p></li>`;
   };
   const doneList = log.slice().reverse().map(c => `<li class="act done"><span class="act-num">✓</span> <strong>${esc(c.title)}</strong> <small>· ${esc(regionById(c.region)?.name || '')} · dia ${c.day} · +${c.gold} ouro</small></li>`).join('');
   const old = nDone - log.length;
