@@ -14710,6 +14710,13 @@ mpHostStart = async function () { const r = await _svHostStart.apply(this, argum
 
 // ---------- dados na mão de quem age ----------
 function mpActor() {
+  // dono sumido da sala (reconexão): devolve o herói à conexão atual com o mesmo nome
+  const h = typeof mpTurnHero === 'function' ? mpTurnHero() : null;
+  if (h && MP.conns && MP.owners[h.id] && MP.owners[h.id] !== 'host' && !MP.conns.has(MP.owners[h.id])) {
+    const nm = ((State.campaign.mpNames || {})[h.id] || h.name || '').toLowerCase();
+    const r = MP.roster.find(x => x.id !== 'host' && MP.conns.has(x.id) && (x.heroId === h.id || (x.name || '').toLowerCase() === nm));
+    if (r) MP.owners[h.id] = r.id;
+  }
   const o = mpOwnerOfTurn(); if (o) return o;
   const ch = activeChar(); return ch ? (MP.owners[ch.id] || 'host') : 'host';
 }
@@ -14720,7 +14727,7 @@ openRoll = function (opts) {
   if (!mpHost() || opts.free || !MP.conns.size) return _svOpenRoll(opts);
   const actor = mpActor(); const who = State.party.find(c => (MP.owners[c.id] || 'host') === actor)?.name || 'Outro jogador';
   if (actor === 'host' || !MP.conns.has(actor)) {   // o anfitrião rola; os outros assistem
-    MP.rollSpect = true; svSendAll({ t: 'roll', spect: true, who: MP.name, ...svSafe(opts) }); return _svOpenRoll(opts);
+    MP.rollSpect = true; svSendAll({ t: 'roll', spect: true, who: (actor === 'host' ? State.party.find(c => (MP.owners[c.id] || 'host') === 'host' && !c.merc)?.name : null) || MP.name, ...svSafe(opts) }); return _svOpenRoll(opts);
   }
   MP.conns.get(actor).send({ t: 'roll', ...svSafe(opts) });
   svSendAll({ t: 'roll', spect: true, who, ...svSafe(opts) }, actor);
@@ -14737,6 +14744,8 @@ doRoll = function () {
 const _svFinish = finishRoll;
 finishRoll = function () { const r = _svFinish.apply(this, arguments); if (mpHost() && MP.rollSpect) { MP.rollSpect = false; svSendAll({ t: 'rollclose' }); } return r; };
 function svRemoteRolled(pid, vals) {
+  // o dono do herói da vez pode rolar mesmo que o anfitrião tenha aberto a janela para si (conexão trocada, ordem diferente)
+  if (RollState.remote !== pid && !RollState.values && RollState.opts && !RollState.opts.free && mpOwnerOfTurn() === pid) RollState.remote = pid;
   if (RollState.remote !== pid || RollState.values) return;
   const o = RollState.opts; RollState.values = vals;
   const res = o.resolve(vals); RollState.result = res;
@@ -14779,7 +14788,7 @@ function svShowResult(m, actor) {
 // do lado do convidado
 const _svGuestMsg = mpGuestMsg;
 mpGuestMsg = function (m) {
-  if (m && m.t === 'roll') { svSpectatorModal(m, !m.spect); RollState.spectDice = m.dice; return; }
+  if (m && m.t === 'roll') { svSpectatorModal(m, !m.spect || mpOwnerOfTurn() === MP.myId); RollState.spectDice = m.dice; return; }
   if (m && m.t === 'rollres') { svShowResult(m, !!RollState.guestRoll); return; }
   if (m && m.t === 'rollclose') { if ($('#modal-dice').classList.contains('open')) closeModal('#modal-dice'); return; }
   if (m && m.t === 'story') { showStory(m.key); return; }
@@ -16262,6 +16271,56 @@ attackRoll = function (c, attacker, target, opts = {}) {
     renderAll();
   }
   return r;
+};
+// ===== Gerador de nomes de fantasia sombria (milhares de combinações, sem repetir) =====
+const NM = {
+  humano: {
+    a: ['Aldric', 'Bertran', 'Corvin', 'Dagmar', 'Edric', 'Fennick', 'Gunther', 'Hadrian', 'Ivor', 'Jorund', 'Kasimir', 'Leofric', 'Malachai', 'Norrin', 'Osric', 'Percival', 'Quill', 'Roderic', 'Severin', 'Tormund', 'Ulric', 'Valen', 'Wendel', 'Yorick', 'Anselm', 'Baldric', 'Cedric', 'Dunstan', 'Emeric', 'Gareth', 'Hugo', 'Isembard', 'Lothar', 'Merek', 'Odo', 'Rainald', 'Sigmund', 'Theodric', 'Vernon', 'Wulfric', 'Alaric', 'Bastian', 'Caspar', 'Dorian', 'Ewald', 'Godfrey', 'Helmar', 'Konrad', 'Lucan', 'Matthias', 'Ottokar', 'Reinhold', 'Silas', 'Tybalt', 'Ansgar', 'Bran', 'Cormac', 'Desmond', 'Fulk', 'Gawain', 'Martim', 'Nuno', 'Fernão', 'Pero', 'Raimundo', 'Vasco', 'Gonçalo', 'Tristão', 'Afonso', 'Bartolomeu'],
+    b: ['Adela', 'Brunhild', 'Catalina', 'Daria', 'Elsbeth', 'Freya', 'Gisela', 'Hedda', 'Ilse', 'Jocelyn', 'Katrin', 'Liesel', 'Maud', 'Nerys', 'Odile', 'Petra', 'Rowena', 'Sibyl', 'Thessaly', 'Ursula', 'Vera', 'Wilhelmina', 'Ysolde', 'Agnes', 'Beatrix', 'Clemence', 'Dagny', 'Ermengard', 'Gwendolyn', 'Hildegard', 'Isabeau', 'Juliana', 'Lenore', 'Matilda', 'Ottilie', 'Ravenna', 'Seraphine', 'Tamsin', 'Wynne', 'Aveline', 'Brigid', 'Cressida', 'Edda', 'Griselda', 'Imogen', 'Morwen', 'Rosalind', 'Sabine', 'Joana', 'Leonor', 'Sancha', 'Urraca', 'Brites', 'Inês', 'Mécia', 'Teresa', 'Guiomar', 'Violante'],
+    s: ['Corvo-Negro', 'Mão-de-Cinza', 'Vauclair', 'de Ravensmoor', 'Ferrabrás', 'Sangue-Frio', 'Quebra-Escudos', 'do Vau Cinzento', 'Lâmina-Torta', 'Marcado-a-Ferro', 'Blackwood', 'Ashford', 'Grimsby', 'Halloway', 'Montclair', 'Varga', 'Thorne', 'Wolfe', 'Mortaine', 'de Valdrin', 'Cicatriz', 'Sem-Terra', 'o Penitente', 'o Esquecido', 'Meia-Noite', 'Pó-de-Osso', 'Ventofrio', 'Lua-Partida'],
+  },
+  elfo: {
+    a: ['Aelrindel', 'Caelith', 'Erevan', 'Faelar', 'Galinndan', 'Ilphas', 'Kethryllian', 'Lorandir', 'Mythandor', 'Nathiel', 'Quarion', 'Riardon', 'Soveliss', 'Thamior', 'Vaeril', 'Aerendyl', 'Belanor', 'Cyran', 'Elendril', 'Fenmarel', 'Halueth', 'Ithilmar', 'Laucian', 'Melandor', 'Naeris', 'Orelion', 'Saelihn', 'Taeral', 'Varis', 'Zhaor'],
+    b: ['Adrie', 'Birel', 'Caelynn', 'Drusilia', 'Enna', 'Faral', 'Ielenia', 'Lia', 'Mialee', 'Naivara', 'Quelenna', 'Sariel', 'Thia', 'Valanthe', 'Xanaphia', 'Elanil', 'Isolwen', 'Lirael', 'Merethyl', 'Nimuel', 'Sylvaris', 'Talindra', 'Vaelora', 'Yrsaline', 'Ilyrana', 'Shalendra'],
+    s: ['Folha-de-Prata', 'Vento-Alto', 'Amakiir', 'Galanodel', 'Liadon', 'Siannodel', 'Ilphelkiir', 'Xiloscient', 'Luz-Pálida', 'Orvalho-Negro', 'Estrela-Caída', 'Canto-do-Bosque', 'Névoa-Fria', 'Raiz-Antiga'],
+  },
+  anao: {
+    a: ['Adrik', 'Baern', 'Brottor', 'Dain', 'Eberk', 'Fargrim', 'Gardain', 'Harbek', 'Kildrak', 'Morgran', 'Orsik', 'Rangrim', 'Taklinn', 'Tordek', 'Ulfgar', 'Vondal', 'Balgruf', 'Durgan', 'Grimbold', 'Hrothgar', 'Korbin', 'Magnar', 'Norgrim', 'Rurik', 'Skorri', 'Thrain', 'Vulgrim', 'Bofri', 'Dwalgar'],
+    b: ['Amber', 'Bardryn', 'Dagnal', 'Diesa', 'Eldeth', 'Gunnloda', 'Helja', 'Hlin', 'Kathra', 'Kristryd', 'Mardred', 'Riswynn', 'Sannl', 'Torbera', 'Vistra', 'Brynja', 'Dorna', 'Gerda', 'Hilde', 'Ingra', 'Maren', 'Ragna', 'Sigrun', 'Thora', 'Ylva'],
+    s: ['Punho-de-Ferro', 'Barba-de-Cinza', 'Martelo-Fundo', 'Quebra-Pedra', 'Bigorna-Velha', 'Ouro-Escuro', 'Escudo-de-Carvalho', 'Machado-Rubro', 'Fornalha', 'Veio-de-Prata', 'Rocha-Funda', 'Malha-Negra', 'Fireforge', 'Ironfist', 'Dankil'],
+  },
+  halfling: {
+    a: ['Alton', 'Ander', 'Cade', 'Corrin', 'Eldon', 'Errich', 'Finnan', 'Garret', 'Lindal', 'Lyle', 'Merric', 'Milo', 'Osborn', 'Perrin', 'Reed', 'Roscoe', 'Wellby', 'Bramble', 'Dobbin', 'Fosco', 'Hamfast', 'Jory', 'Nob', 'Tobias', 'Wick'],
+    b: ['Andry', 'Bree', 'Callie', 'Cora', 'Euphemia', 'Jillian', 'Kithri', 'Lavinia', 'Lidda', 'Merla', 'Nedda', 'Paela', 'Portia', 'Seraphina', 'Shaena', 'Trym', 'Vani', 'Verna', 'Clover', 'Daisy', 'Hazel', 'Ivy', 'Marigold', 'Pansy', 'Tansy'],
+    s: ['Pé-Ligeiro', 'Bom-Barril', 'Sombra-Leve', 'Morro-Verde', 'Folha-Alta', 'Brushgather', 'Goodbarrel', 'Greenbottle', 'Tealeaf', 'Thorngage', 'Underbough', 'Copo-Cheio', 'Dedos-Ágeis', 'Toca-Funda'],
+  },
+  tiefling: {
+    a: ['Akmenos', 'Amnon', 'Barakas', 'Damakos', 'Ekemon', 'Iados', 'Kairon', 'Leucis', 'Melech', 'Mordai', 'Morthos', 'Pelaios', 'Skamos', 'Therai', 'Azazel', 'Belial', 'Caim', 'Dantalion', 'Malphas', 'Orobas', 'Valac', 'Zagan'],
+    b: ['Akta', 'Anakis', 'Bryseis', 'Criella', 'Damaia', 'Ea', 'Kallista', 'Lerissa', 'Makaria', 'Nemeia', 'Orianna', 'Phelaia', 'Rieta', 'Lilith', 'Naamah', 'Seraxa', 'Vespera', 'Ysolde'],
+    s: ['Cinzaluz', 'Penitência', 'Tormento', 'Esperança', 'Desespero', 'Cântico', 'Vigília', 'Brasa-Fria', 'Sem-Nome', 'Coração-de-Cinza', 'Último-Sino', 'Chifre-Partido'],
+  },
+  dragonborn: {
+    a: ['Arjhan', 'Balasar', 'Bharash', 'Donaar', 'Ghesh', 'Heskan', 'Kriv', 'Medrash', 'Mehen', 'Nadarr', 'Pandjed', 'Patrin', 'Rhogar', 'Shamash', 'Shedinn', 'Tarhun', 'Torinn', 'Vorgath', 'Kaldrax', 'Zorvath'],
+    b: ['Akra', 'Biri', 'Daar', 'Farideh', 'Harann', 'Havilar', 'Jheri', 'Kava', 'Korinn', 'Mishann', 'Nala', 'Perra', 'Raiann', 'Sora', 'Surina', 'Thava', 'Uadjit', 'Vyraxa'],
+    s: ['Escama-Rubra', 'Kerrhylon', 'Clethtinthiallor', 'Daardendrian', 'Delmirev', 'Myastan', 'Nemmonis', 'Yarjerit', 'Hálito-de-Brasa', 'Garra-de-Bronze', 'Asa-Quebrada', 'Olho-de-Ônix'],
+  },
+};
+const NM_SYL = { ini: ['Ael', 'Bra', 'Cor', 'Dra', 'Eld', 'Fen', 'Gor', 'Hal', 'Ith', 'Kal', 'Lor', 'Mor', 'Nar', 'Oth', 'Ral', 'Sel', 'Thal', 'Ul', 'Val', 'Vor', 'Wyn', 'Zar', 'Ash', 'Bel', 'Cael', 'Dun', 'Grim', 'Hel', 'Ker', 'Mal', 'Ner', 'Rav', 'Sev', 'Tor', 'Ys'],
+  mid: ['', '', 'a', 'e', 'i', 'o', 'ar', 'en', 'is', 'or', 'ul', 'yn', 'ad', 'em', 'ith'], fim: ['ric', 'win', 'mar', 'dor', 'gar', 'wen', 'ra', 'ia', 'eth', 'ion', 'as', 'ric', 'ys', 'iel', 'oth', 'ane', 'is', 'ald', 'ek', 'ora'] };
+function nmPick(a) { return a[rollDie(a.length) - 1]; }
+function nmSyllable() { let n = nmPick(NM_SYL.ini) + nmPick(NM_SYL.mid) + nmPick(NM_SYL.fim); return n.replace(/(.)\1\1/g, '$1$1'); }
+function nmRecent() { try { return JSON.parse(localStorage.getItem('vallis-nomes') || '[]'); } catch (_) { return []; } }
+function nmRemember(n) { try { const r = nmRecent().filter(x => x !== n); r.push(n); localStorage.setItem('vallis-nomes', JSON.stringify(r.slice(-200))); } catch (_) {} }
+randomHeroName = function () {
+  const anc = (typeof CreationState !== 'undefined' && CreationState.ancestry) || nmPick(Object.keys(NM));
+  const pool = NM[anc] || NM.humano;
+  const used = new Set([...(State.party || []).map(c => c.name), ...nmRecent()]);
+  for (let i = 0; i < 40; i++) {
+    const first = rollDie(5) === 1 ? nmSyllable() : nmPick(rollDie(2) === 1 ? pool.a : pool.b);
+    const n = rollDie(3) === 1 ? `${first} ${nmPick(pool.s)}` : first;
+    if (!used.has(n) && !used.has(first)) { nmRemember(n); return n; }
+  }
+  const n = `${nmSyllable()} ${nmPick(pool.s)}`; nmRemember(n); return n;
 };
 // ============================================================
 // FIM DO ARQUIVO — VALLIS: A CHAMA NEGRA
