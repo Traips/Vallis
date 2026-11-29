@@ -2031,6 +2031,7 @@ body.mp-on .header-actions { gap: 4px; flex: none; }
 .j-done[open] summary { margin-bottom: 0.3rem; }
 .j-none { margin: 0.2rem 0 0.6rem; font-size: 0.92rem; }
 .j-reward { margin: 0.25rem 0 0 2.4rem; font-size: 0.92rem; }
+.sheet-ab-ic { width: 100%; height: 100%; object-fit: contain; border-radius: 50%; }
 </style>
 </head>
 <body>
@@ -4656,7 +4657,7 @@ function renderCharacterSheet() {
     return `<div class="attr-box"><div class="attr-name">${ATTR_NAMES[attr]}</div><div class="attr-value">${signed(m)}</div><div class="attr-mod">${char.attributes[attr]}</div></div>`;
   }).join('');
   const abil = charAbilityIds(char).map(id => ({ id, ...ABILITIES[id] }));
-  $('#abilities-list').innerHTML = abil.map(a => `<div class="item-row ability-row"><div class="item-icon">${itemIcon(a.kind && a.kind.includes('heal') ? 'consumable' : a.cost !== undefined ? 'focus' : 'weapon')}</div><div class="item-info"><div class="item-name">${a.name} <span class="ab-cost">${a.kind === 'passive' ? 'passiva' : a.uses ? `${char.abilityUses?.[a.id] ?? 0}/${abilityUsesMax(char, a.id)} ${abilityUsesMax(char, a.id) === 1 ? 'uso' : 'usos'} por descanso` : a.cost ? `${a.cost} PM` : 'grátis'}</span></div><div class="item-detail">${abilityDesc(a)}</div></div></div>`).join('');
+  $('#abilities-list').innerHTML = abil.map(a => `<div class="item-row ability-row"><div class="item-icon">${SPRITE_DATA['ab-' + a.id] ? `<img class="sheet-ab-ic" src="${SPRITE_DATA['ab-' + a.id]}" alt="">` : itemIcon(a.kind && a.kind.includes('heal') ? 'consumable' : a.cost !== undefined ? 'focus' : 'weapon')}</div><div class="item-info"><div class="item-name">${a.name} <span class="ab-cost">${a.kind === 'passive' ? 'passiva' : a.uses ? `${char.abilityUses?.[a.id] ?? 0}/${abilityUsesMax(char, a.id)} ${abilityUsesMax(char, a.id) === 1 ? 'uso' : 'usos'} por descanso` : a.cost ? `${a.cost} PM` : 'grátis'}</span></div><div class="item-detail">${abilityDesc(a)}</div></div></div>`).join('');
   $('#ability-count').textContent = abil.length;
   const skills = [...new Set([...(Array.isArray(char.skillChoices) ? char.skillChoices : classRules(char).skills), ...((bg?.skills || []).map(s => s === 'Performance' ? 'Atuação' : s)), ...(typeof racialSkills === 'function' ? racialSkills(char) : [])])];
   $('#skills-line').innerHTML = skills.map(s => `<span class="skill-chip">${s} ${signed(mod(char.attributes[SKILL_ATTR_PT[s] || 'str']) + char.proficiencyBonus)}</span>`).join('');
@@ -15694,12 +15695,12 @@ renderCharacterSheet = function () {
   const r = _wdSheet.apply(this, arguments);
   const ch = activeChar(); const host = $('#character-filled'); if (!ch || !host) return r;
   host.querySelector('.wd-extra')?.remove();
-  const next = Object.entries(CLASS_LEVEL_ABILITIES[ch.playbook] || {}).filter(([l]) => +l > ch.level);
+  const next = Object.entries(CLASS_LEVEL_ABILITIES[ch.playbook] || {}).filter(([l]) => +l > ch.level).slice(0, 1);
   const inj = ch.injuries || [];
   if (!next.length && !inj.length) return r;
   host.insertAdjacentHTML('beforeend', `<div class="wd-extra">
     ${inj.length ? `<h3 class="section-title">Ferimentos</h3><ul class="wd-list">${inj.map(i => `<li><span><strong>${i.name}</strong>: ${i.desc}${i.pen ? ` (−${i.pen})` : ''}. Sara em ${i.rests} noite${i.rests > 1 ? 's' : ''} de descanso, ou no Templo.</span></li>`).join('')}</ul>` : ''}
-    ${next.length ? `<h3 class="section-title">Próximos poderes</h3><ul class="wd-list">${next.map(([l, id]) => `<li>${SPRITE_DATA['ab-' + id] ? `<img class="wd-ic" src="${SPRITE_DATA['ab-' + id]}" alt="">` : '<span class="wd-ic"></span>'}<span><strong>Nível ${l}: ${ABILITIES[id].name}</strong> ${ABILITIES[id].desc.replace(/^Nível \d+\. /, '')}</span></li>`).join('')}</ul>` : ''}</div>`);
+    ${next.length ? `<h3 class="section-title">Próximo poder</h3><ul class="wd-list">${next.map(([l, id]) => `<li>${SPRITE_DATA['ab-' + id] ? `<img class="wd-ic" src="${SPRITE_DATA['ab-' + id]}" alt="">` : '<span class="wd-ic"></span>'}<span><strong>Nível ${l}: ${ABILITIES[id].name}</strong> ${ABILITIES[id].desc.replace(/^Nível \d+\. /, '')}</span></li>`).join('')}</ul>` : ''}</div>`);
   return r;
 };
 
@@ -16391,6 +16392,17 @@ svLoadInto = function () {
   if (r && typeof pistas === 'function' && pistas() >= 3 && !flag('scene:traidor')) setTimeout(() => { if (State.currentScene.type !== 'dialogue') sagaScene('traidor'); }, 900);
   return r;
 };
+
+// ===== Tela cheia: o navegador só permite após um toque, então entra no primeiro toque =====
+{
+  const fsGo = () => {
+    const el = document.documentElement; const req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (!req || document.fullscreenElement || document.webkitFullscreenElement) return;
+    if (State.settings?.fullscreen === false || matchMedia('(display-mode: standalone)').matches) return;
+    try { const p = req.call(el, { navigationUI: 'hide' }); p?.catch?.(() => {}); } catch (_) {}
+  };
+  document.addEventListener('pointerup', fsGo, { capture: true });
+}
 // ===== Gerador de nomes de fantasia sombria (milhares de combinações, sem repetir) =====
 const NM = {
   humano: {
