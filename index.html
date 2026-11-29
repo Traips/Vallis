@@ -2043,15 +2043,8 @@ body.mp-on .header-actions { gap: 4px; flex: none; }
 #character-filled[data-tab="mochila"] [data-st]:not([data-st="mochila"]) { display: none !important; }
 #character-filled[data-tab="missoes"] [data-st]:not([data-st="missoes"]) { display: none !important; }
 
-/* ===== Tipografia: gótica legível (Grenze Gotisch) em títulos, nomes e botões; Grenze no texto corrido ===== */
-:root, body {
-  --fonte-gotica: 'Grenze Gotisch', 'IM Fell English SC', serif;
-  --fonte-titulo: 'Grenze Gotisch', 'IM Fell English SC', serif;
-  --fonte-narrativa: 'Grenze', 'IM Fell English', Georgia, serif;
-  --fonte-mono: 'Grenze', 'IM Fell DW Pica', Georgia, serif;
-}
-h1, h2, h3, .section-title, .logo, .char-title, .panel-header, .choice-label, .btn, .hdr-btn .lbl, .story-title, .modal-title, .item-name, .tp-title, .banner-title { font-family: 'Grenze Gotisch', 'IM Fell English SC', serif !important; font-variant: normal !important; letter-spacing: 0.01em !important; }
-.section-title, .panel-header { text-transform: none !important; }
+/* ===== Tipografia: só a fonte rebuscada (gótica) muda, para Grenze Gotisch, mais legível ===== */
+:root, body { --fonte-gotica: 'Grenze Gotisch', 'IM Fell English SC', serif; }
 /* barra de rolagem visível */
 * { scrollbar-width: auto; scrollbar-color: #8b1a1a rgba(120, 80, 30, 0.18); }
 ::-webkit-scrollbar { width: 12px; height: 12px; }
@@ -7315,8 +7308,8 @@ function giveItem(itemId, toIdx) {
 // como xilogravuras/calcogravuras de um livro do séc. XVI.
 // ============================================================
 const INK = '#2a1d12', INK_SOFT = 'rgba(42,29,18,0.55)', RUBRIC = '#9a2616', PAPER = '#f0e4c4', PAPER_D = '#e4d3a8', SEA = '#e9dcb9';
-const FONT_FELL = '"Grenze Gotisch", "IM Fell English", Georgia, serif';
-const FONT_SC = '"Grenze Gotisch", "IM Fell English SC", Georgia, serif';
+const FONT_FELL = '"IM Fell English", Georgia, serif';
+const FONT_SC = '"IM Fell English SC", "IM Fell English", Georgia, serif';
 const FONT_GOTH = '"Grenze Gotisch", "IM Fell English SC", serif';
 
 // ---------- Primitivas de gravura ----------
