@@ -2066,6 +2066,12 @@ body.mp-on .header-actions { gap: 4px; flex: none; }
 .creation-steps .step { min-height: 44px; display: flex; align-items: center; justify-content: center; }
 .creation-steps .step-label { font-size: max(0.78rem, 12px) !important; }
 #creation-next:not(:disabled), #creation-prev:not(:disabled) { opacity: 1 !important; filter: none !important; }
+/* capitular em caixa fixa */
+.dc-on { display: flow-root; }
+.dc-on::first-letter { float: none !important; font-size: inherit !important; padding: 0 !important; margin: 0 !important; background: none !important; border: none !important; outline: none !important; color: inherit !important; text-shadow: none !important; font-family: inherit !important; font-weight: inherit !important; line-height: inherit !important; }
+.dcap { float: left; width: 2.5em; height: 2.5em; margin: 0.12em 0.55em 0.1em 0; background: var(--or-capitular) center / 100% 100% no-repeat; display: flex; align-items: center; justify-content: center; }
+.dcap::after { content: attr(data-l); font-family: 'Grenze Gotisch', serif; font-weight: 600; font-size: 1.75em; line-height: 1; color: var(--rubrica); transform: translateY(-0.04em); }
+.npc-speech .dcap { width: 2.2em; height: 2.2em; }
 </style>
 </head>
 <body>
@@ -16511,7 +16517,12 @@ const raisePrice = (ch) => 150 + 100 * (ch.level || 1);
 SERVICES.templo = SERVICES.templo || [];
 if (!SERVICES.templo.some(s => s.id === 'ressuscitar')) SERVICES.templo.push({ id: 'ressuscitar', label: 'Ressuscitar um companheiro', desc: 'A Irmã Maela reza sobre quem tombou. Custa caro e deixa marcas.', perHero: false });
 const _rsHTML = servicesHTML;
-servicesHTML = function (list) { return _rsHTML.call(this, (list || []).filter(s => s.id !== 'ressuscitar' || (State.campaign.fallen || []).length)); };
+servicesHTML = function (list) {
+  const hurt = State.party.some(p => p.hp.current < p.hp.max), inj = State.party.some(p => (p.injuries || []).length);
+  return _rsHTML.call(this, (list || []).filter(s => (s.id !== 'ressuscitar' || (State.campaign.fallen || []).length) && (s.id !== 'cura' || hurt) && (s.id !== 'feridas' || inj)));
+};
+// "Conversar com…" nos serviços some quando a cena já oferece a conversa
+{ const _npcRender = renderAll; renderAll = function () { const r = _npcRender.apply(this, arguments); try { const sv = document.querySelector('#scene-view [data-service="npc"]'); if (sv && document.querySelector('#scene-view .choice-btn.kind-dialogue')) { const box = sv.closest('.services'); sv.remove(); if (box && !box.querySelector('[data-service]')) box.remove(); } } catch (_) {} return r; }; }
 const _rsSvc = doService;
 doService = function (id) {
   if (id !== 'ressuscitar') return _rsSvc.apply(this, arguments);
@@ -16555,6 +16566,22 @@ document.addEventListener('click', (e) => {
     } catch (_) {}
     return r;
   };
+}
+
+// ===== Capitular iluminada: letra centralizada numa caixa fixa (não depende das medidas da fonte) =====
+function applyDropCaps(root = document) {
+  root.querySelectorAll('.situation-desc:not(.dc-on), .drop-cap:not(.dc-on), .npc-speech:not(.dc-on)').forEach(el => {
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n, m;
+    while ((n = w.nextNode())) { m = n.nodeValue.match(/^(\s*)([A-Za-zÀ-ÿ])/); if (m) break; if (n.nodeValue.trim()) { n = null; break; } }
+    if (!n || !m) return;
+    n.nodeValue = n.nodeValue.slice(m[0].length);
+    const cap = document.createElement('span'); cap.className = 'dcap'; cap.dataset.l = m[2]; cap.setAttribute('aria-hidden', 'true');
+    el.insertBefore(cap, el.firstChild); el.setAttribute('aria-label', el.textContent ? m[2] + el.textContent : ''); el.classList.add('dc-on');
+  });
+}
+{
+  let t = 0;
+  new MutationObserver(() => { cancelAnimationFrame(t); t = requestAnimationFrame(() => applyDropCaps()); }).observe(document.body, { childList: true, subtree: true });
 }
 // ===== Gerador de nomes de fantasia sombria (milhares de combinações, sem repetir) =====
 const NM = {
