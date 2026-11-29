@@ -2072,6 +2072,9 @@ body.mp-on .header-actions { gap: 4px; flex: none; }
 .dcap { float: left; width: 2.5em; height: 2.5em; margin: 0.12em 0.55em 0.1em 0; background: var(--or-capitular) center / 100% 100% no-repeat; display: flex; align-items: center; justify-content: center; }
 .dcap::after { content: attr(data-l); font-family: 'Grenze Gotisch', serif; font-weight: 600; font-size: 1.75em; line-height: 1; color: var(--rubrica); transform: translateY(-0.04em); }
 .npc-speech .dcap { width: 2.2em; height: 2.2em; }
+/* centraliza a letra na página desenhada da moldura (página ocupa 36–84% x 24–73% da arte) */
+.dcap { position: relative; padding: 0 !important; }
+.dcap::after { position: absolute; left: 36%; right: 16%; top: 24%; bottom: 27%; display: flex; align-items: center; justify-content: center; font-size: 1.45em; transform: none; }
 </style>
 </head>
 <body>
