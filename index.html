@@ -2054,6 +2054,18 @@ body.mp-on .header-actions { gap: 4px; flex: none; }
 .vs-thumb { width: 100%; border-radius: 3px; background: linear-gradient(180deg, #b3261e, #7a1512); box-shadow: 0 0 0 1px rgba(246, 226, 176, 0.8); }
 /* capitular com a gótica Grenze: centralizada dentro da moldura pintada */
 .situation-desc::first-letter, .drop-cap::first-letter, .npc-speech::first-letter { font-family: 'Grenze Gotisch', serif !important; font-weight: 600; font-size: 2.7em !important; line-height: 1 !important; padding: 0.16em 0.26em 0.2em 0.26em !important; margin: 0.08em 0.28em 0 0 !important; }
+
+/* ===== Leitura: descrições completas ao tocar, textos mínimos de 13px, dicas mais escuras, toques maiores ===== */
+.item-row .item-detail, .ability-row .item-detail, .ab-desc { cursor: pointer; }
+.item-row.expand .item-detail, .item-row.expand .item-name, .ability-btn.expand .ab-desc { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
+.item-detail { font-size: max(0.8rem, 13px) !important; }
+.choice-meta, .choice-desc, .ab-cost, .die-label, .hint-line, .scene-hint, .ic-sub, .sv-desc, .mp-hint { font-size: max(0.82rem, 13px) !important; }
+.hint-line, .scene-hint, .choice-desc, .map-hint, .situation-hint, .muted, .text-muted { color: #4e3420 !important; }
+.creation-steps button, .creation-tabs button, .step-tab, #tp-config, #tp-help, .tp-icon { min-height: 44px; min-width: 44px; }
+.toast-container, #toast-container { top: auto !important; bottom: calc(76px + env(safe-area-inset-bottom)) !important; }
+.creation-steps .step { min-height: 44px; display: flex; align-items: center; justify-content: center; }
+.creation-steps .step-label { font-size: max(0.78rem, 12px) !important; }
+#creation-next:not(:disabled), #creation-prev:not(:disabled) { opacity: 1 !important; filter: none !important; }
 </style>
 </head>
 <body>
@@ -6839,7 +6851,7 @@ function renderCombatDice(c) {
 function renderCombatActions(c) {
   const el = $('#combat-actions');
   const me = pcTurnEntity();
-  if (!me || c.autoEnding) { el.innerHTML = c.over ? '' : `<div class="wait-line">${me ? esc(c.status) : `${esc(currentEntity(c)?.name || '')} está agindo…`}</div>`; return; }
+  if (!me || c.autoEnding) { el.innerHTML = c.over ? '' : (() => { const nm = currentEntity(c)?.name || ''; if (!me && nm && String(c.status || '').includes(nm)) return ''; return `<div class="wait-line">${me ? esc(c.status) : `${esc(nm)} está agindo…`}</div>`; })(); return; }
   const char = charOf(me);
   const info = weaponAttackInfo(char);
   const near = targetsFor(c, me, info.reach);
@@ -14922,7 +14934,17 @@ function paintStage(c, prep) {
     const r = figH / 3.1;
     drawToken(ctx, e, fx, fy - r * 0.95, r, { current: e === cur, target: targetable.includes(e) });
   });
-  (window._tokLabels || []).forEach(([t, x, y, o]) => textWithHalo(ctx, t, x, y, o)); window._tokLabels = [];
+  { // nomes sem sobreposição: empurra para baixo quem colide com um nome já colocado
+    const placed = [];
+    (window._tokLabels || []).sort((a, b) => a[2] - b[2]).forEach(([t, x, y, o]) => {
+      ctx.save(); ctx.font = o.font; const w = ctx.measureText(t).width + 6; ctx.restore();
+      const fs = parseInt(String(o.font).match(/(\d+)px/)?.[1] || 11, 10);
+      let yy = y;
+      for (let k = 0; k < 4 && placed.some(p => Math.abs(p.x - x) < (p.w + w) / 2 && Math.abs(p.y - yy) < fs + 1); k++) yy += fs + 2;
+      placed.push({ x, y: yy, w }); textWithHalo(ctx, t, x, yy, o);
+    });
+    window._tokLabels = [];
+  }
   if (typeof drawFx === 'function') drawFx(ctx, J, w, h, P, c);
   // números flutuantes (dano/cura)
   const nowT = performance.now();
@@ -16510,6 +16532,30 @@ doService = function (id) {
     closeModal('#modal-generic'); renderAll(); scheduleSave(); showToast(`${ch.name} voltou!`, 'success', 2500);
   });
 };
+
+// ===== Tocar numa linha da ficha mostra a descrição inteira =====
+document.addEventListener('click', (e) => {
+  if (e.target.closest('button:not(.ability-row)')) return;
+  const row = e.target.closest('#abilities-list .item-row, #inventory-list .item-row'); if (!row) return;
+  row.classList.toggle('expand');
+});
+// ===== Na vez do jogador, as ações de combate ficam à vista =====
+{
+  let lastTurn = null;
+  const _cvRender = renderAll;
+  renderAll = function () {
+    const r = _cvRender.apply(this, arguments);
+    try {
+      const c = getCombat(); const me = c && !c.over && pcTurnEntity();
+      const key = me ? me.id + ':' + c.round : null;
+      if (key && key !== lastTurn && !(typeof mpGuest === 'function' && mpGuest() && mpOwnerOfTurn() !== MP.myId)) {
+        lastTurn = key; setTimeout(() => document.getElementById('combat-actions')?.scrollIntoView({ behavior: 'smooth', block: 'end' }), 250);
+      }
+      if (!me) lastTurn = null;
+    } catch (_) {}
+    return r;
+  };
+}
 // ===== Gerador de nomes de fantasia sombria (milhares de combinações, sem repetir) =====
 const NM = {
   humano: {
