@@ -14634,7 +14634,7 @@ function svWrite(n) {
   const snap = State._snapshot();
   if (typeof mpOn === 'function' && mpOn()) {   // guarda quem jogava cada herói, para cada um reencontrar o seu
     const names = {}; State.party.forEach(c => { const o = MP.owners[c.id] || 'host'; const r = MP.roster.find(x => x.id === o); if (r) names[c.id] = r.name; });
-    snap.campaign = { ...snap.campaign, mpNames: names };
+    snap.campaign = { ...snap.campaign, mpNames: names, mpTurn: MP.turn ? JSON.parse(JSON.stringify(MP.turn)) : null };
   }
   const meta = { heroes: State.party.map(c => c.name), cap: 'Cap. ' + currentQuest().cap, day: State.campaign.worldDay, online: typeof mpOn === 'function' && mpOn(), at: Date.now() };
   try { localStorage.setItem(svKey(n), JSON.stringify({ meta, snap })); return true; }
@@ -14691,7 +14691,7 @@ document.getElementById('tp-continue')?.addEventListener('click', (e) => {
 // criar sala: com um jogo preparado, ele vira a partida da sala; sem nada, a crônica é nova
 mpStartHostFlow = async function () {
   const n = svArmed();
-  if (n) { svLoadInto(n); hideTitlePage(); renderAll(); await mpHostStart(); return; }
+  if (n) { svLoadInto(n); hideTitlePage(); renderAll(); await mpHostStart(); resumeCombatIfNeeded(); return; }
   MP.pendingHost = true; State.party = []; hideTitlePage(); openCreation('new');
 };
 setTimeout(svTitleState, 0);
@@ -16333,6 +16333,64 @@ if (typeof mpRunClick === 'function') {
     return r;
   };
 }
+
+// ===== Jogo salvo + sala online: turnos, heróis e cenas pendentes voltam ao carregar =====
+if (typeof mpHostStart === 'function') {
+  const _ldHost = mpHostStart;
+  mpHostStart = async function () {
+    const r = await _ldHost.apply(this, arguments);
+    const t = State.campaign.mpTurn;
+    if (mpHost() && t && Array.isArray(t.order)) {
+      const ids = new Set(State.party.filter(c => !c.merc).map(c => c.id));
+      const order = t.order.filter(id => ids.has(id));
+      if (order.length) { MP.turn = { ...t, order, idx: Math.min(t.idx || 0, order.length - 1), left: MP_ACTIONS }; mpApplyTurn(); mpTurnBar(); }
+    }
+    return r;
+  };
+  const _ldMsg = mpHostMsg;
+  mpHostMsg = function (conn, m) {
+    if (m && m.t === 'hello') {
+      const r = _ldMsg.apply(this, arguments);
+      const pid = conn.peer;
+      const mineNow = State.party.some(c => MP.owners[c.id] === pid);
+      if (mineNow) {
+        const rr = MP.roster.find(x => x.id === pid); const h = State.party.find(c => MP.owners[c.id] === pid); if (rr && h) rr.heroId = h.id;
+        mpInitiative(h?.id); mpApplyTurn(); mpBroadcast();
+      } else {
+        // herói salvo sem dono: oferece para o jogador escolher em vez de criar outro
+        const names = State.campaign.mpNames || {};
+        const free = State.party.filter(c => !c.merc && (MP.owners[c.id] || 'host') === 'host' && names[c.id] && names[c.id] !== MP.name);
+        if (free.length) conn.send({ t: 'pickhero', list: free.map(c => ({ id: c.id, name: c.name, cls: PLAYBOOKS[c.playbook]?.name || '', lvl: c.level, player: names[c.id] })) });
+      }
+      return r;
+    }
+    return _ldMsg.apply(this, arguments);
+  };
+  const _ldGuest = mpGuestMsg;
+  mpGuestMsg = function (m) {
+    if (m && m.t === 'pickhero') {
+      MP.askedHero = true; if ($('#modal-creation')?.classList.contains('open')) closeModal('#modal-creation');
+      $('#generic-modal-title').textContent = 'Retomar a crônica';
+      $('#generic-modal-body').innerHTML = `<div class="mp-menu"><p>O grupo voltou de um jogo salvo. Qual herói é o seu?</p><div class="choices">${m.list.map(h => `<button type="button" class="choice-btn" data-pick-hero="${h.id}"><span class="choice-label">${esc(h.name)}</span><span class="choice-sub">${esc(h.cls)} · nível ${h.lvl} · era de ${esc(h.player || '?')}</span></button>`).join('')}
+        <button type="button" class="choice-btn" data-pick-hero=""><span class="choice-label">Criar um herói novo</span></button></div></div>`;
+      $('#modal-generic').dataset.mirror = ''; openModal('#modal-generic');
+      $('#generic-modal-body').querySelectorAll('[data-pick-hero]').forEach(b => b.onclick = (e) => {
+        e.stopPropagation(); closeModal('#modal-generic'); const id = b.dataset.pickHero;
+        if (id) { try { localStorage.setItem('mp-hero-' + MP.code, id); } catch (_) {} MP.host.send({ t: 'hello', name: MP.name, heroId: id }); }
+        else openCreation('add');
+      });
+      return;
+    }
+    return _ldGuest.apply(this, arguments);
+  };
+}
+// cena da saga que ficou pendente quando o jogo foi salvo (ex.: as três pistas do traidor)
+const _ldLoad = svLoadInto;
+svLoadInto = function () {
+  const r = _ldLoad.apply(this, arguments);
+  if (r && typeof pistas === 'function' && pistas() >= 3 && !flag('scene:traidor')) setTimeout(() => { if (State.currentScene.type !== 'dialogue') sagaScene('traidor'); }, 900);
+  return r;
+};
 // ===== Gerador de nomes de fantasia sombria (milhares de combinações, sem repetir) =====
 const NM = {
   humano: {
