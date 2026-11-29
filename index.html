@@ -2032,6 +2032,16 @@ body.mp-on .header-actions { gap: 4px; flex: none; }
 .j-none { margin: 0.2rem 0 0.6rem; font-size: 0.92rem; }
 .j-reward { margin: 0.25rem 0 0 2.4rem; font-size: 0.92rem; }
 .sheet-ab-ic { width: 100%; height: 100%; object-fit: contain; border-radius: 50%; }
+/* fitas marcadoras da ficha (borda esquerda) */
+.sheet-marks { position: fixed; left: 0; bottom: 120px; z-index: 30; display: flex; flex-direction: column; gap: 6px; opacity: 0.96; }
+.sheet-marks button { position: relative; display: flex; align-items: center; gap: 5px; width: 34px; padding: 4px 5px 4px 3px; border: 1px solid #6e1212; border-left: none; border-radius: 0 8px 8px 0; background: linear-gradient(270deg, #a3201b, #7a1512); box-shadow: 2px 2px 5px rgba(0,0,0,0.35), inset 0 0 0 1px rgba(255,215,120,0.35); cursor: pointer; transition: width 0.18s; overflow: hidden; }
+.sheet-marks .ico { width: 26px; height: 26px; flex: none; display: inline-flex; }
+.sheet-marks .ico img, .sheet-marks .ico svg { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.5)); }
+.sheet-marks .mk-l { display: none; color: #f6e2b0; font-variant: small-caps; font-size: 0.85rem; white-space: nowrap; }
+.sheet-marks button.on, .sheet-marks button:hover { width: 108px; }
+.sheet-marks button.on .mk-l, .sheet-marks button:hover .mk-l { display: inline; }
+#character-sheet .section { scroll-margin-top: 10px; }
+#character-filled { padding-left: 30px; }
 </style>
 </head>
 <body>
@@ -2069,6 +2079,12 @@ body.mp-on .header-actions { gap: 4px; flex: none; }
     <div class="panel-content" id="character-sheet">
       <div class="scene-placeholder" id="no-character-state"><p>Nenhum herói ainda.</p></div>
       <div id="character-filled" class="hidden">
+        <nav class="sheet-marks" aria-label="Marcadores da ficha">
+          <button type="button" data-mark="char-title" aria-label="Ficha"><span class="ico" data-ico="hero"></span><span class="mk-l">Ficha</span></button>
+          <button type="button" data-mark="abilities-list" aria-label="Poderes"><span class="ico" data-ico="scroll"></span><span class="mk-l">Poderes</span></button>
+          <button type="button" data-mark="inventory-list" aria-label="Mochila"><span class="ico" data-ico="bag"></span><span class="mk-l">Mochila</span></button>
+          <button type="button" data-mark="quests-list" aria-label="Missões"><span class="ico" data-ico="diario"></span><span class="mk-l">Missões</span></button>
+        </nav>
         <div class="party-switcher" id="party-switcher" role="tablist" aria-label="Heróis do grupo"></div>
         <div class="char-title" id="char-title"></div>
         <div class="char-subtitle" id="char-subtitle"></div>
@@ -13350,7 +13366,7 @@ function heroFaceKey(ch) {
 const heroFace = (ch, cls = 'face-ico') => { const k = heroFaceKey(ch); return k ? pimg(k, cls, '') : pimg('ui-hero', cls); };
 
 // ---------- ícones da interface ----------
-const UI_PAINT = { dice: 'ui-dice', diario: 'ui-diario', menu: 'ui-menu', hero: 'ui-hero', map: 'ui-map', book: 'ui-book', coin: 'ui-coin', bag: 'ui-bag', arms: 'ui-arms', heart: 'ui-heart' };
+const UI_PAINT = { dice: 'ui-dice', diario: 'ui-diario', menu: 'ui-menu', hero: 'ui-hero', map: 'ui-map', book: 'ui-book', coin: 'ui-coin', bag: 'ui-bag', arms: 'ui-arms', heart: 'ui-heart', scroll: 'it-scroll' };
 const _vUiIcon = uiIcon;
 uiIcon = function (name) {
   if (name === 'hero') { const ch = State.party?.[State.activeCharacterIndex] || State.party?.[0]; if (ch) return heroFace(ch, 'pico face-ico'); }
@@ -16403,6 +16419,16 @@ svLoadInto = function () {
   };
   document.addEventListener('pointerup', fsGo, { capture: true });
 }
+
+// ===== Ficha do herói: fitas marcadoras na borda, como num grimório =====
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('.sheet-marks [data-mark]'); if (!b) return;
+  const t = document.getElementById(b.dataset.mark); if (!t) return;
+  const sec = t.closest('.section') || t;
+  sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  document.querySelectorAll('.sheet-marks [data-mark]').forEach(x => x.classList.toggle('on', x === b));
+  clearTimeout(window._markT); window._markT = setTimeout(() => b.classList.remove('on'), 1400);
+});
 // ===== Gerador de nomes de fantasia sombria (milhares de combinações, sem repetir) =====
 const NM = {
   humano: {
