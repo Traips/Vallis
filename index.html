@@ -2032,16 +2032,16 @@ body.mp-on .header-actions { gap: 4px; flex: none; }
 .j-none { margin: 0.2rem 0 0.6rem; font-size: 0.92rem; }
 .j-reward { margin: 0.25rem 0 0 2.4rem; font-size: 0.92rem; }
 .sheet-ab-ic { width: 100%; height: 100%; object-fit: contain; border-radius: 50%; }
-/* fitas marcadoras da ficha (borda esquerda) */
-.sheet-marks { position: fixed; left: 0; bottom: 120px; z-index: 30; display: flex; flex-direction: column; gap: 6px; opacity: 0.96; }
-.sheet-marks button { position: relative; display: flex; align-items: center; gap: 5px; width: 34px; padding: 4px 5px 4px 3px; border: 1px solid #6e1212; border-left: none; border-radius: 0 8px 8px 0; background: linear-gradient(270deg, #a3201b, #7a1512); box-shadow: 2px 2px 5px rgba(0,0,0,0.35), inset 0 0 0 1px rgba(255,215,120,0.35); cursor: pointer; transition: width 0.18s; overflow: hidden; }
-.sheet-marks .ico { width: 26px; height: 26px; flex: none; display: inline-flex; }
-.sheet-marks .ico img, .sheet-marks .ico svg { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.5)); }
-.sheet-marks .mk-l { display: none; color: #f6e2b0; font-variant: small-caps; font-size: 0.85rem; white-space: nowrap; }
-.sheet-marks button.on, .sheet-marks button:hover { width: 108px; }
-.sheet-marks button.on .mk-l, .sheet-marks button:hover .mk-l { display: inline; }
-#character-sheet .section { scroll-margin-top: 10px; }
-#character-filled { padding-left: 30px; }
+/* ficha em abas */
+.sheet-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 0.4rem 0 0.7rem; position: sticky; top: 0; z-index: 5; background: inherit; }
+.sheet-tabs button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 5px 2px 4px; border: 1px solid #b99a5e; border-bottom-width: 3px; border-radius: 8px 8px 3px 3px; background: rgba(255,248,228,0.75); color: #5a3a1c; font-variant: small-caps; font-size: 0.82rem; cursor: pointer; }
+.sheet-tabs button .ico { width: 30px; height: 30px; display: inline-flex; }
+.sheet-tabs button .ico img, .sheet-tabs button .ico svg { width: 100%; height: 100%; object-fit: contain; }
+.sheet-tabs button.on { background: linear-gradient(180deg, #a3201b, #7a1512); color: #f6e2b0; border-color: #6e1212; box-shadow: inset 0 0 0 1px rgba(255,215,120,0.4); }
+#character-filled[data-tab="ficha"] [data-st]:not([data-st="ficha"]) { display: none !important; }
+#character-filled[data-tab="poderes"] [data-st]:not([data-st="poderes"]) { display: none !important; }
+#character-filled[data-tab="mochila"] [data-st]:not([data-st="mochila"]) { display: none !important; }
+#character-filled[data-tab="missoes"] [data-st]:not([data-st="missoes"]) { display: none !important; }
 </style>
 </head>
 <body>
@@ -2079,15 +2079,15 @@ body.mp-on .header-actions { gap: 4px; flex: none; }
     <div class="panel-content" id="character-sheet">
       <div class="scene-placeholder" id="no-character-state"><p>Nenhum herói ainda.</p></div>
       <div id="character-filled" class="hidden">
-        <nav class="sheet-marks" aria-label="Marcadores da ficha">
-          <button type="button" data-mark="char-title" aria-label="Ficha"><span class="ico" data-ico="hero"></span><span class="mk-l">Ficha</span></button>
-          <button type="button" data-mark="abilities-list" aria-label="Poderes"><span class="ico" data-ico="scroll"></span><span class="mk-l">Poderes</span></button>
-          <button type="button" data-mark="inventory-list" aria-label="Mochila"><span class="ico" data-ico="bag"></span><span class="mk-l">Mochila</span></button>
-          <button type="button" data-mark="quests-list" aria-label="Missões"><span class="ico" data-ico="diario"></span><span class="mk-l">Missões</span></button>
-        </nav>
         <div class="party-switcher" id="party-switcher" role="tablist" aria-label="Heróis do grupo"></div>
         <div class="char-title" id="char-title"></div>
         <div class="char-subtitle" id="char-subtitle"></div>
+        <nav class="sheet-tabs" role="tablist" aria-label="Partes da ficha">
+          <button type="button" role="tab" data-stab="ficha"><span class="ico" data-ico="arms"></span><span>Atributos</span></button>
+          <button type="button" role="tab" data-stab="poderes"><span class="ico" data-ico="scroll"></span><span>Poderes</span></button>
+          <button type="button" role="tab" data-stab="mochila"><span class="ico" data-ico="bag"></span><span>Mochila</span></button>
+          <button type="button" role="tab" data-stab="missoes"><span class="ico" data-ico="diario"></span><span>Missões</span></button>
+        </nav>
         <div class="character-portrait" id="character-portrait"><canvas id="portrait-canvas" aria-hidden="true"></canvas></div>
         <div class="xp-line" id="xp-line"></div>
         <div class="vitals-row" id="vitals-row"></div>
@@ -16420,14 +16420,25 @@ svLoadInto = function () {
   document.addEventListener('pointerup', fsGo, { capture: true });
 }
 
-// ===== Ficha do herói: fitas marcadoras na borda, como num grimório =====
+// ===== Ficha do herói em abas: Atributos, Poderes, Mochila, Missões =====
+function sheetTabsApply() {
+  const box = document.getElementById('character-filled'); if (!box) return;
+  const tab = State.ui?.sheetTab || 'ficha'; box.dataset.tab = tab;
+  const set = (el, t) => { if (el) el.dataset.st = t; };
+  ['character-portrait', 'xp-line', 'vitals-row', 'sheet-rests', 'attributes-grid'].forEach(id => set(document.getElementById(id), 'ficha'));
+  set(document.getElementById('skills-line')?.closest('.section'), 'ficha');
+  set(document.getElementById('abilities-list')?.closest('.section'), 'poderes');
+  set(document.getElementById('inventory-list')?.closest('.section'), 'mochila');
+  set(document.getElementById('quests-list')?.closest('.section'), 'missoes');
+  box.querySelectorAll('.wd-extra > *').forEach(el => { const h = el.tagName === 'H3' ? el : el.previousElementSibling; set(el, /Próximo/.test(h?.textContent || '') ? 'poderes' : 'ficha'); });
+  box.querySelectorAll('.sheet-tabs [data-stab]').forEach(b => { const on = b.dataset.stab === tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+}
+const _stRender = renderAll;
+renderAll = function () { const r = _stRender.apply(this, arguments); try { sheetTabsApply(); } catch (_) {} return r; };
 document.addEventListener('click', (e) => {
-  const b = e.target.closest('.sheet-marks [data-mark]'); if (!b) return;
-  const t = document.getElementById(b.dataset.mark); if (!t) return;
-  const sec = t.closest('.section') || t;
-  sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  document.querySelectorAll('.sheet-marks [data-mark]').forEach(x => x.classList.toggle('on', x === b));
-  clearTimeout(window._markT); window._markT = setTimeout(() => b.classList.remove('on'), 1400);
+  const b = e.target.closest('.sheet-tabs [data-stab]'); if (!b) return;
+  State.ui = State.ui || {}; State.ui.sheetTab = b.dataset.stab; sheetTabsApply();
+  document.getElementById('character-sheet')?.scrollTo?.({ top: 0 });
 });
 // ===== Gerador de nomes de fantasia sombria (milhares de combinações, sem repetir) =====
 const NM = {
