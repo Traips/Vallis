@@ -10,9 +10,9 @@
 <!-- Fontes sem bloquear a renderização -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=IM+Fell+DW+Pica:ital@0;1&family=UnifrakturMaguntia&display=swap">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=IM+Fell+DW+Pica:ital@0;1&family=UnifrakturMaguntia&display=swap" media="print" onload="this.media='all'">
-<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=IM+Fell+DW+Pica:ital@0;1&family=UnifrakturMaguntia&display=swap"></noscript>
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=IM+Fell+DW+Pica:ital@0;1&family=UnifrakturMaguntia&family=Grenze+Gotisch:wght@400;500;600;700&family=Grenze:ital,wght@0,400;0,600;1,400&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=IM+Fell+DW+Pica:ital@0;1&family=UnifrakturMaguntia&family=Grenze+Gotisch:wght@400;500;600;700&family=Grenze:ital,wght@0,400;0,600;1,400&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=IM+Fell+DW+Pica:ital@0;1&family=UnifrakturMaguntia&family=Grenze+Gotisch:wght@400;500;600;700&family=Grenze:ital,wght@0,400;0,600;1,400&display=swap"></noscript>
 <style>
 /* ============================================================
    VALLIS: A CHAMA NEGRA — CSS (livro antigo iluminado)
@@ -2042,6 +2042,23 @@ body.mp-on .header-actions { gap: 4px; flex: none; }
 #character-filled[data-tab="poderes"] [data-st]:not([data-st="poderes"]) { display: none !important; }
 #character-filled[data-tab="mochila"] [data-st]:not([data-st="mochila"]) { display: none !important; }
 #character-filled[data-tab="missoes"] [data-st]:not([data-st="missoes"]) { display: none !important; }
+
+/* ===== Tipografia: gótica legível (Grenze Gotisch) em títulos, nomes e botões; Grenze no texto corrido ===== */
+:root, body {
+  --fonte-gotica: 'Grenze Gotisch', 'IM Fell English SC', serif;
+  --fonte-titulo: 'Grenze Gotisch', 'IM Fell English SC', serif;
+  --fonte-narrativa: 'Grenze', 'IM Fell English', Georgia, serif;
+  --fonte-mono: 'Grenze', 'IM Fell DW Pica', Georgia, serif;
+}
+h1, h2, h3, .section-title, .logo, .char-title, .panel-header, .choice-label, .btn, .hdr-btn .lbl, .story-title, .modal-title, .item-name, .tp-title, .banner-title { font-family: 'Grenze Gotisch', 'IM Fell English SC', serif !important; font-variant: normal !important; letter-spacing: 0.01em !important; }
+.section-title, .panel-header { text-transform: none !important; }
+/* barra de rolagem visível */
+* { scrollbar-width: auto; scrollbar-color: #8b1a1a rgba(120, 80, 30, 0.18); }
+::-webkit-scrollbar { width: 12px; height: 12px; }
+::-webkit-scrollbar-track { background: rgba(120, 80, 30, 0.18); border-radius: 6px; }
+::-webkit-scrollbar-thumb { background: linear-gradient(180deg, #b3261e, #7a1512); border-radius: 6px; border: 2px solid rgba(246, 226, 176, 0.8); min-height: 40px; }
+.vs-rail { position: fixed; width: 6px; border-radius: 3px; background: rgba(120, 80, 30, 0.22); pointer-events: none; display: none; }
+.vs-thumb { width: 100%; border-radius: 3px; background: linear-gradient(180deg, #b3261e, #7a1512); box-shadow: 0 0 0 1px rgba(246, 226, 176, 0.8); }
 </style>
 </head>
 <body>
@@ -7298,9 +7315,9 @@ function giveItem(itemId, toIdx) {
 // como xilogravuras/calcogravuras de um livro do séc. XVI.
 // ============================================================
 const INK = '#2a1d12', INK_SOFT = 'rgba(42,29,18,0.55)', RUBRIC = '#9a2616', PAPER = '#f0e4c4', PAPER_D = '#e4d3a8', SEA = '#e9dcb9';
-const FONT_FELL = '"IM Fell English", Georgia, serif';
-const FONT_SC = '"IM Fell English SC", "IM Fell English", Georgia, serif';
-const FONT_GOTH = 'UnifrakturMaguntia, "IM Fell English SC", serif';
+const FONT_FELL = '"Grenze Gotisch", "IM Fell English", Georgia, serif';
+const FONT_SC = '"Grenze Gotisch", "IM Fell English SC", Georgia, serif';
+const FONT_GOTH = '"Grenze Gotisch", "IM Fell English SC", serif';
 
 // ---------- Primitivas de gravura ----------
 /** Quanto o rosto vira (−0,45 a 0,45): pose de três quartos das gravuras. */
@@ -16440,6 +16457,33 @@ document.addEventListener('click', (e) => {
   State.ui = State.ui || {}; State.ui.sheetTab = b.dataset.stab; sheetTabsApply();
   document.getElementById('character-sheet')?.scrollTo?.({ top: 0 });
 });
+
+// ===== Barra de rolagem sempre visível (no celular a do navegador some) =====
+(() => {
+  const SEL = '.panel-content, #narrative-panel, #dialogue-scene, .modal-overlay.open .modal-body, .scene-overlay';
+  const rails = new Map();
+  function upd() {
+    if (!matchMedia('(pointer: coarse)').matches) return;
+    const seen = new Set();
+    document.querySelectorAll(SEL).forEach(el => {
+      if (!el.offsetParent || el.scrollHeight <= el.clientHeight + 24) return;
+      const r = el.getBoundingClientRect(); if (r.height < 80 || r.width < 120) return;
+      if ([...seen].some(o => o.contains(el) || el.contains(o))) { if ([...seen].some(o => el.contains(o))) return; }
+      seen.add(el);
+      let rail = rails.get(el);
+      if (!rail) { rail = document.createElement('div'); rail.className = 'vs-rail'; rail.innerHTML = '<div class="vs-thumb"></div>'; document.body.appendChild(rail); rails.set(el, rail); }
+      const zModal = el.closest('.modal-overlay') ? 2100 : 40;
+      Object.assign(rail.style, { top: (r.top + 6) + 'px', height: (r.height - 12) + 'px', left: (r.right - 9) + 'px', zIndex: zModal, display: 'block' });
+      const th = Math.max(28, (el.clientHeight / el.scrollHeight) * (r.height - 12));
+      const pos = (el.scrollTop / (el.scrollHeight - el.clientHeight)) * (r.height - 12 - th);
+      Object.assign(rail.firstChild.style, { height: th + 'px', transform: `translateY(${pos}px)` });
+    });
+    rails.forEach((rail, el) => { if (!seen.has(el)) { rail.style.display = 'none'; if (!el.isConnected) { rail.remove(); rails.delete(el); } } });
+  }
+  document.addEventListener('scroll', () => requestAnimationFrame(upd), true);
+  window.addEventListener('resize', upd);
+  setInterval(upd, 500);
+})();
 // ===== Gerador de nomes de fantasia sombria (milhares de combinações, sem repetir) =====
 const NM = {
   humano: {
