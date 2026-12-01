@@ -17624,7 +17624,7 @@ window.addEventListener('click', (e) => {
 // Com uma chave gratuita do Metered (Opções → Conexão online), o jogo busca
 // servidores de retransmissão nas portas 80/443, que quase nenhuma rede bloqueia.
 // Uma chave embutida aqui vale para todos os jogadores sem configurar nada.
-const VALLIS_TURN_DEFAULT = null;   // ex.: { app: 'nome-do-app', key: 'chave-do-metered' }
+const VALLIS_TURN_DEFAULT = { app: 'traips', key: '5ea670b55ae37e009caaa6bdc6ad5512846f' };   // credencial TURN do Metered (chave de front-end)
 function turnCfg() {
   try { const c = JSON.parse(localStorage.getItem('vallis-turn') || 'null'); if (c && c.app && c.key) return c; } catch (_) {}
   return VALLIS_TURN_DEFAULT;
