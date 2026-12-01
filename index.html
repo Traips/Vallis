@@ -2103,6 +2103,9 @@ body.mp-on .header-actions { gap: 4px; flex: none; }
 /* X do chat bem visível */
 #mp-close.mp-x { background: #8b1a1a; color: #fff8e6; border: 2px solid #d4a640; border-radius: 50%; width: 40px; height: 40px; min-width: 40px; min-height: 40px; font-size: 1.6rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(0,0,0,0.45); padding: 0; }
 #mp-close.mp-x:active { transform: scale(0.94); }
+#cfg-turn { margin: 0.8rem 0; text-align: left; }
+.cfg-turn-l { display: block; margin: 0.4rem 0; }
+.cfg-turn-l input { display: block; width: 100%; margin-top: 0.2rem; padding: 0.45rem 0.6rem; font: inherit; background: #fffaf0; border: 1px solid #8a6a3a; border-radius: 4px; }
 </style>
 </head>
 <body>
@@ -12965,20 +12968,20 @@ drawToken = function (ctx, e, cx, cy, r, opts = {}) {
     if (beast) dy = Math.sin(t / 1000 * 3.2 + ph) * 1.2;
   }
   // investida
-  if (e._lungeT && t - e._lungeT < 420) {
+  if (e._lungeT && t >= e._lungeT && t - e._lungeT < 420) {
     const k = (t - e._lungeT) / 420, s = Math.sin(k * Math.PI);
     const L = CombatView.layout?.size || 40; const vx = (e._lungeTo.x - e.x), vy = (e._lungeTo.y - e.y), vl = Math.hypot(vx, vy) || 1;
     dx += vx / vl * L * 0.35 * s; dy += vy / vl * L * 0.35 * s; rot += (vx > 0 ? 0.18 : -0.18) * s;
   }
   // golpe recebido: tremor amortecido
   let flash = 0;
-  if (e._hitT && t - e._hitT < 500) { const k = (t - e._hitT) / 500; dx += Math.sin(k * 40) * 5 * (1 - k); flash = (1 - k) * (e._heal ? 0 : 1); }
+  if (e._hitT && t >= e._hitT && t - e._hitT < 500) { const k = (t - e._hitT) / 500; dx += Math.sin(k * 40) * 5 * (1 - k); flash = (1 - k) * (e._heal ? 0 : 1); }
   // queda
   if (e.down && !e._downT) e._downT = t;
   if (!e.down) e._downT = 0;
   ctx.save();
   ctx.translate(cx + dx, cy + r * 0.95 + dy); ctx.rotate(rot); ctx.scale(1 / Math.sqrt(sy), sy); ctx.translate(-cx, -(cy + r * 0.95));
-  if (e.down && e._downT && t - e._downT < 600) { const k = (t - e._downT) / 600; ctx.globalAlpha = 1 - 0.5 * k; }
+  if (e.down && e._downT && t >= e._downT && t - e._downT < 600) { const k = (t - e._downT) / 600; ctx.globalAlpha = 1 - 0.5 * k; }
   _animToken(ctx, e, cx, cy, r, opts);
   ctx.restore();
   if (flash > 0.05) {
@@ -14799,7 +14802,7 @@ const _svHostMsg = mpHostMsg;
 mpHostMsg = function (conn, m) {
   if (m && m.t === 'hello') {
     const names = State.campaign.mpNames || {}; const name = String(m.name || '').trim().toLowerCase();
-    const hero = State.party.find(c => (names[c.id] || '').toLowerCase() === name && (!MP.owners[c.id] || MP.owners[c.id] === 'host'));
+    const hero = State.party.find(c => (MP.sesHeroes && MP.sesHeroes.has(c.id)) && (names[c.id] || '').toLowerCase() === name && (!MP.owners[c.id] || MP.owners[c.id] === 'host'));  // só reconhece pelo nome quem já jogou NESTA sala; partida carregada: o jogador escolhe
     if (hero && !m.heroId) m = { ...m, heroId: hero.id };
   }
   if (m && m.t === 'rolled') return svRemoteRolled(conn.peer, m.vals);
@@ -14817,7 +14820,7 @@ function mpActor() {
   const h = typeof mpTurnHero === 'function' ? mpTurnHero() : null;
   if (h && MP.conns && MP.owners[h.id] && MP.owners[h.id] !== 'host' && !MP.conns.has(MP.owners[h.id])) {
     const nm = ((State.campaign.mpNames || {})[h.id] || h.name || '').toLowerCase();
-    const r = MP.roster.find(x => x.id !== 'host' && MP.conns.has(x.id) && (x.heroId === h.id || (x.name || '').toLowerCase() === nm));
+    const r = MP.roster.find(x => x.id !== 'host' && MP.conns.has(x.id) && (x.heroId === h.id || (MP.sesHeroes && MP.sesHeroes.has(h.id) && (x.name || '').toLowerCase() === nm)));
     if (r) MP.owners[h.id] = r.id;
   }
   const o = mpOwnerOfTurn(); if (o) return o;
@@ -17493,6 +17496,191 @@ function mpOfferResume() {
   document.getElementById('tp-mp-resume').addEventListener('click', (e) => { e.currentTarget.remove(); if (fresh(h)) mpReopenRoom(); else mpRejoinRoom(); });
 }
 setTimeout(mpOfferResume, 300);
+// ============================================================
+// PARTE 50: SUBIR DE NÍVEL NO CELULAR DO DONO, RETRANSMISSÃO (TURN)
+// E HERÓIS DE PARTIDA CARREGADA ESCOLHIDOS PELO JOGADOR
+// ============================================================
+
+// ---------- heróis que tiveram dono convidado NESTA sala ----------
+// Só eles são reconhecidos pelo nome numa reconexão. Numa partida carregada,
+// numa sala nova, cada jogador escolhe o herói na lista "Retomar a crônica".
+MP.sesHeroes = new Set();
+const _lvHostStart = mpHostStart;
+mpHostStart = async function () { MP.sesHeroes = new Set(); return _lvHostStart.apply(this, arguments); };
+const _lvBroadcast = mpBroadcast;
+mpBroadcast = function () {
+  try { if (mpHost()) Object.entries(MP.owners || {}).forEach(([cid, o]) => { if (o && o !== 'host') MP.sesHeroes.add(cid); }); } catch (_) {}
+  return _lvBroadcast.apply(this, arguments);
+};
+
+// ---------- subir de nível no celular do dono ----------
+// O anfitrião não abre a janela de um herói de convidado: manda o pedido ao dono.
+// O dono rola o dado de vida e escolhe o atributo no próprio celular; o resultado
+// volta ao anfitrião, que aplica, registra na crônica e espalha para todos.
+MP.lvWait = {};   // charId -> { lvl }
+function lvOwnerConn(char) {
+  if (!mpHost()) return null;
+  const o = MP.owners?.[char.id];
+  if (!o || o === 'host') return null;
+  const c = MP.conns.get(o);
+  return c && c.open ? c : null;
+}
+function lvApply(char, lvl, res) {
+  if (!char || char.level >= lvl) return;
+  State._pushHistory();
+  const die = classRules(char).hitDie;
+  const rolled = Math.max(1, Math.min(die, res.rolled | 0));
+  const gain = Math.max(1, rolled + mod(char.attributes.con) + (ANCESTRIES.flatMap(a => a.subraces || []).find(x => x.id === char.subrace)?.hpBonus || 0));
+  const pick = isASILevel(lvl) && ATTR_ORDER.includes(res.pick) ? res.pick : null;
+  char.level = lvl;
+  const oldConMod = mod(char.attributes.con);
+  if (pick) char.attributes[pick] = Math.min(20, char.attributes[pick] + 2);
+  char.hp.max += gain + Math.max(0, mod(char.attributes.con) - oldConMod) * (lvl - 1);
+  char.hp.current = char.hp.max;
+  char.proficiencyBonus = profBonus(lvl);
+  char.mana.max = maxMP(char); char.mana.current = char.mana.max;
+  char.ac = computeAC(char);
+  refreshAbilities(char);
+  const cb = typeof getCombat === 'function' && getCombat();
+  const ent = cb && cb.entities.find(e => e.charId === char.id);
+  if (ent) { ent.maxHp = char.hp.max; ent.hp = char.hp.current; ent.ac = char.ac; ent.down = false; }
+  addLogEntry(`<strong>${esc(char.name)} alcança o nível ${lvl}!</strong> +${gain} PV máximos${pick ? ', ' + ATTR_NAMES[pick] + ' ' + char.attributes[pick] : ''}.`, 'critico', { cat: 'system' });
+  renderAll(); mpBroadcastSoon();
+}
+const _lvShow = showLevelUp;
+showLevelUp = function (char) {
+  const conn = lvOwnerConn(char);
+  if (conn) {
+    const lvl = char.level + 1;
+    MP.lvWait[char.id] = { lvl };
+    try { conn.send({ t: 'levelup', id: char.id, lvl }); } catch (_) {}
+    showToast(`${char.name} está subindo de nível no celular de quem o joga.`, 'info', 3000);
+    setTimeout(processLevelQueue, 300);   // os outros heróis seguem a fila
+    return;
+  }
+  return _lvShow.apply(this, arguments);
+};
+// se o dono saiu da sala sem escolher, a janela volta para o anfitrião
+setInterval(() => {
+  if (!mpHost()) return;
+  Object.entries(MP.lvWait).forEach(([cid, w]) => {
+    const ch = State.party.find(c => c.id === cid);
+    if (!ch || ch.level >= w.lvl) { delete MP.lvWait[cid]; return; }
+    if (!lvOwnerConn(ch)) { delete MP.lvWait[cid]; LevelQueue.unshift({ id: cid, level: w.lvl }); setTimeout(processLevelQueue, 200); }
+  });
+}, 3000);
+
+const _lvHostMsg = mpHostMsg;
+mpHostMsg = function (conn, m) {
+  if (m && m.t === 'levelupdone') {
+    const ch = State.party.find(c => c.id === m.id);
+    const w = MP.lvWait[m.id];
+    if (ch && w && MP.owners[ch.id] === conn.peer && w.lvl === m.lvl) { delete MP.lvWait[m.id]; lvApply(ch, m.lvl, m); }
+    return;
+  }
+  if (m && m.t === 'hello') {
+    // quem volta à sala com uma subida pendente recebe o pedido de novo
+    setTimeout(() => Object.entries(MP.lvWait).forEach(([cid, w]) => { if (MP.owners[cid] === conn.peer) { try { conn.send({ t: 'levelup', id: cid, lvl: w.lvl }); } catch (_) {} } }), 1500);
+  }
+  return _lvHostMsg.apply(this, arguments);
+};
+
+// convidado: abre a janela no próprio celular, com uma cópia do herói
+const _lvGuestMsg = mpGuestMsg;
+mpGuestMsg = function (m) {
+  if (m && m.t === 'levelup') { lvGuestOpen(m.id, m.lvl); return; }
+  return _lvGuestMsg.apply(this, arguments);
+};
+function lvGuestOpen(id, lvl) {
+  const live = State.party.find(c => c.id === id); if (!live || live.level >= lvl) return;
+  if ($('#modal-levelup')?.classList.contains('open')) return;
+  const ch = JSON.parse(JSON.stringify(live));   // cópia: o estado de verdade vem do anfitrião
+  ch.level = lvl - 1;
+  const die = classRules(ch).hitDie;
+  let rolled = null, pick = null;
+  // enquanto a janela está aberta, guarda o valor do dado de vida rolado
+  const _rd = rollDie;
+  rollDie = function (n) { const v = _rd.apply(this, arguments); if (n === die && $('#modal-levelup')?.classList.contains('open')) rolled = v; return v; };
+  _lvShow(ch);
+  const body = $('#levelup-body');
+  const watch = (e) => { const b = e.target.closest('.lv-attr'); if (b && !b.disabled) pick = b.dataset.attr; };
+  body.addEventListener('click', watch, true);
+  $('#levelup-confirm').onclick = () => {
+    if (rolled == null || (isASILevel(lvl) && !pick)) return;
+    body.removeEventListener('click', watch, true);
+    rollDie = _rd;
+    try { MP.host.send({ t: 'levelupdone', id, lvl, rolled, pick }); } catch (_) {}
+    closeModal('#modal-levelup');
+    showToast(`${ch.name} chega ao nível ${lvl}!`, 'success', 2500);
+  };
+}
+// toques dentro da janela de nível do convidado ficam no celular dele
+window.addEventListener('click', (e) => {
+  if (typeof mpGuest === 'function' && mpGuest() && e.target.closest?.('#modal-levelup')) { MP.remote = true; setTimeout(() => { MP.remote = false; }, 0); }
+}, true);
+
+// ---------- retransmissão (TURN) para redes móveis restritas ----------
+// Por padrão: STUN do Google e TURN públicos do PeerJS (agora também por TCP).
+// Com uma chave gratuita do Metered (Opções → Conexão online), o jogo busca
+// servidores de retransmissão nas portas 80/443, que quase nenhuma rede bloqueia.
+// Uma chave embutida aqui vale para todos os jogadores sem configurar nada.
+const VALLIS_TURN_DEFAULT = null;   // ex.: { app: 'nome-do-app', key: 'chave-do-metered' }
+function turnCfg() {
+  try { const c = JSON.parse(localStorage.getItem('vallis-turn') || 'null'); if (c && c.app && c.key) return c; } catch (_) {}
+  return VALLIS_TURN_DEFAULT;
+}
+const TURN_BASE = [
+  { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
+  { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478', 'turn:eu-0.turn.peerjs.com:3478?transport=tcp', 'turn:us-0.turn.peerjs.com:3478?transport=tcp'], username: 'peerjs', credential: 'peerjsp' }
+];
+let _turnCache = null;
+async function turnIce() {
+  const c = turnCfg();
+  if (!c) return TURN_BASE;
+  if (_turnCache && _turnCache.k === c.app + c.key && Date.now() - _turnCache.at < 3600e3) return _turnCache.ice;
+  try {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 5000);
+    const r = await fetch(`https://${encodeURIComponent(c.app)}.metered.live/api/v1/turn/credentials?apiKey=${encodeURIComponent(c.key)}`, { signal: ctl.signal });
+    clearTimeout(t);
+    const list = await r.json();
+    if (Array.isArray(list) && list.length) { const ice = [...list, ...TURN_BASE]; _turnCache = { k: c.app + c.key, at: Date.now(), ice }; return ice; }
+  } catch (_) {}
+  return TURN_BASE;
+}
+const _lvNewPeer0 = mpNewPeer;
+mpNewPeer = async function () {
+  // testes e servidores próprios que já definem MP_PEER_OPTS.config mandam nele
+  if (window.MP_PEER_OPTS && window.MP_PEER_OPTS.config) return _lvNewPeer0.apply(this, arguments);
+  const ice = await turnIce();
+  const prev = window.MP_PEER_OPTS;
+  window.MP_PEER_OPTS = Object.assign({}, prev || {}, { config: { iceServers: ice } });
+  try { return await _lvNewPeer0.apply(this, arguments); }
+  finally { window.MP_PEER_OPTS = prev; }
+};
+// Opções → Conexão online
+const _lvOpenSettings = openSettings;
+openSettings = function () {
+  _lvOpenSettings.apply(this, arguments);
+  const ok = $('#cfg-ok'); if (!ok || $('#cfg-turn')) return;
+  const c = turnCfg() || {};
+  ok.insertAdjacentHTML('beforebegin', `<div id="cfg-turn">
+    <h3 class="cfg-h">Conexão online</h3>
+    <p class="cfg-p">Se algum celular não consegue entrar na sala (dados móveis, Wi-Fi de empresa), use um servidor de retransmissão gratuito do Metered: crie a conta em metered.ca, abra <em>TURN Server</em> e copie o nome do app e a chave de API. Preencha no celular de cada jogador.</p>
+    <label class="cfg-p cfg-turn-l">Nome do app (o que vem antes de .metered.live)<input type="text" id="cfg-turn-app" value="${esc(c.app || '')}" autocomplete="off" spellcheck="false"></label>
+    <label class="cfg-p cfg-turn-l">Chave de API<input type="text" id="cfg-turn-key" value="${esc(c.key || '')}" autocomplete="off" spellcheck="false"></label>
+    <p class="cfg-p" id="cfg-turn-st">${turnCfg() ? 'Retransmissão configurada.' : 'Usando os servidores públicos padrão.'}</p>
+    <button type="button" class="btn" id="cfg-turn-test">Salvar e testar</button></div>`);
+  $('#cfg-turn-test').onclick = async () => {
+    const app = $('#cfg-turn-app').value.trim().replace(/^https?:\/\//, '').replace(/\.metered\.live.*$/, ''), key = $('#cfg-turn-key').value.trim();
+    const st = $('#cfg-turn-st');
+    _turnCache = null;
+    if (!app || !key) { localStorage.removeItem('vallis-turn'); st.textContent = 'Usando os servidores públicos padrão.'; return; }
+    localStorage.setItem('vallis-turn', JSON.stringify({ app, key }));
+    st.textContent = 'Testando…';
+    const ice = await turnIce();
+    st.textContent = ice.length > TURN_BASE.length ? `Funcionou: ${ice.length - TURN_BASE.length} servidores de retransmissão prontos.` : 'Não consegui usar essa chave. Confira o nome do app e a chave.';
+  };
+};
 // ============================================================
 // FIM DO ARQUIVO — VALLIS: A CHAMA NEGRA
 // ============================================================
