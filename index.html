@@ -17682,6 +17682,640 @@ openSettings = function () {
   };
 };
 // ============================================================
+// PARTE 51: ROBUSTEZ E SEGURANÇA DO ONLINE
+// Defeitos encontrados pela bateria de testes (test_bateria.py) e o
+// que esta parte faz. Tudo aqui é envoltório (wrapper) das partes
+// anteriores; nenhuma outra parte foi editada.
+//
+//  1. O anfitrião aceitava qualquer mensagem: um campo faltando (ex.:
+//     {t:'hero', ch:{id}}) ou um seletor inválido num toque derrubava
+//     o tratamento com erro de JS; uma mensagem 'click' com zona livre
+//     ("body") deixava o convidado tocar em QUALQUER botão do
+//     anfitrião (Sair da sala, Opções…). Agora cada tipo de mensagem
+//     tem um formato conferido, zonas e etiquetas permitidas, tamanho,
+//     profundidade e protótipo (__proto__) verificados.
+//  2. Mensagens enormes (chat de 1 MB, 5 MB num toque) e enxurradas
+//     eram processadas inteiras. Agora há teto de bytes por mensagem
+//     (antes de montar os pedaços), limite de mensagens por segundo e
+//     de chat por jogador. JSON quebrado não gera mais erro de JS.
+//  3. 'hello' com o heroId de outro herói tomava o herói do anfitrião
+//     ou de outro convidado conectado. Agora cada herói de convidado
+//     tem uma senha (token) que só o dono recebe; sem ela não se toma
+//     o herói. O nome igual também não dá mais o herói de ninguém.
+//  4. Herói enviado pelo convidado era aceito como veio (atributos 99,
+//     9999 PV, nível 20, ouro infinito, armas inventadas, nome com
+//     HTML). Agora é conferido e limitado; um segundo herói do mesmo
+//     convidado é recusado; grupo cheio avisa logo na entrada.
+//  5. Fechar a aba (convidado ou anfitrião) só era percebido depois de
+//     30 s. Agora quem sai avisa ("bye") e o anfitrião vigia o estado
+//     da conexão WebRTC; uma rolagem de dados pendente de quem saiu
+//     passa ao anfitrião em vez de ficar presa.
+//  6. Anfitrião que fecha a aba: os convidados agora veem um aviso
+//     fixo e claro, continuam tentando voltar por até 30 min (sem
+//     confirm() bloqueante) e a sala pode ser reaberta numa aba nova
+//     (antes só ao recarregar a mesma aba). O mesmo para o convidado.
+//  7. Tocar na tela durante uma reconexão dava erro de JS (MP.host
+//     nulo). Agora o toque é recusado com um aviso.
+//  8. Pareamento do anfitrião que cai (rede) só tentava reconectar uma
+//     vez: novos jogadores não conseguiam mais entrar. Agora tenta
+//     de novo periodicamente.
+//  9. Entrar: clique duplo criava duas conexões; código malformado e
+//     sala encerrada davam mensagens vagas ou ficavam em "Procurando a
+//     sala…". Agora há trava de entrada, código conferido e mensagem
+//     clara de sala inexistente/encerrada.
+// 10. Microfone: permissão negada mostrava "a voz só funciona por
+//     https" (errado). Agora a mensagem diz a causa real. Chamadas de
+//     voz de quem não está na sala são recusadas.
+// ============================================================
+
+// ---------- limites ----------
+const MP_LIM = {
+  hostBytes: 256 * 1024,        // maior mensagem que um convidado pode mandar ao anfitrião
+  guestBytes: 24 * 1024 * 1024, // maior estado que o anfitrião manda (diário grande cabe)
+  depth: 14, nodes: 6000, chars: 160 * 1024,
+  ratePerSec: 40, rateBurst: 80, // mensagens por convidado
+  chatGapMs: 350, chatBurst: 5, chatMax: 2000,
+};
+const MP_CODE_ABC = 'ACDEFGHJKLMNPQRTUVWXY3479';
+const MP_ALLOWED_ZONES = new Set(['#scene-view', '#modal-generic .modal-body', '#status-strip', '#character-sheet']);
+const r51Str = (v, n) => (typeof v === 'string' ? v : '').slice(0, n);
+/** Limpa um texto vindo de outro celular: sem HTML, sem controles, tamanho máximo. */
+function r51Clean(v, n = 24) { return r51Str(v, 4 * n).replace(/[<>&"'`\u0000-\u001f\u007f]/g, '').replace(/\s+/g, ' ').trim().slice(0, n); }
+
+/** Confere tamanho, profundidade e protótipo de uma mensagem já decodificada. */
+function r51Sane(m, maxChars = MP_LIM.chars) {
+  if (!m || typeof m !== 'object' || Array.isArray(m)) return false;
+  if (typeof m.t !== 'string' || !m.t || m.t.length > 24) return false;
+  let nodes = 0, chars = 0; const stack = [[m, 0]];
+  while (stack.length) {
+    const [o, d] = stack.pop();
+    if (d > MP_LIM.depth) return false;
+    const pr = Object.getPrototypeOf(o);
+    if (pr !== Object.prototype && pr !== Array.prototype && pr !== null) return false;   // __proto__ trocado
+    for (const k of Object.keys(o)) {
+      if (k === '__proto__' || k === 'constructor' || k === 'prototype') return false;
+      if (++nodes > MP_LIM.nodes) return false;
+      chars += k.length;
+      const v = o[k];
+      if (typeof v === 'string') chars += v.length;
+      else if (typeof v === 'function' || typeof v === 'symbol') return false;
+      else if (v && typeof v === 'object') { if (ArrayBuffer.isView(v) || v instanceof ArrayBuffer) chars += v.byteLength; else stack.push([v, d + 1]); }
+      if (chars > maxChars) return false;
+    }
+  }
+  return true;
+}
+/** Protege uma conexão PeerJS: descarta mensagens grandes demais ANTES de decodificar/montar e engole JSON quebrado. */
+function r51Guard(conn, maxBytes) {
+  if (!conn || conn._r51) return; conn._r51 = true;
+  const size = (d) => (d == null ? 0 : typeof d === 'string' ? d.length : (d.byteLength ?? d.size ?? 0));
+  const drop = (why) => { conn._r51Drops = (conn._r51Drops || 0) + 1; if (MP.stats) MP.stats.dropped = (MP.stats.dropped || 0) + 1; console.warn('mp: mensagem descartada (' + why + ')'); };
+  if (typeof conn._handleDataMessage === 'function') {
+    const orig = conn._handleDataMessage;
+    conn._handleDataMessage = function (ev) {
+      if (size(ev && ev.data) > maxBytes) { drop('grande'); return; }
+      try { return orig.call(this, ev); } catch (_) { drop('ilegível'); }
+    };
+  }
+  if (typeof conn._handleChunk === 'function') {
+    const origC = conn._handleChunk;
+    conn._handleChunk = function (e) {
+      const total = Number(e && e.total) || 0;
+      if (!total || total * 16300 > maxBytes) { drop('pedaços demais'); try { delete this._chunkedData[e.__peerData]; } catch (_) {} return; }
+      return origC.call(this, e);
+    };
+  }
+}
+/** Balde de fichas por conexão: limita mensagens por segundo. */
+function r51Rate(conn, chat) {
+  const now = Date.now();
+  const b = conn._r51b || (conn._r51b = { tok: MP_LIM.rateBurst, at: now, chatTok: MP_LIM.chatBurst, chatAt: now });
+  b.tok = Math.min(MP_LIM.rateBurst, b.tok + (now - b.at) * MP_LIM.ratePerSec / 1000); b.at = now;
+  if (b.tok < 1) return false;
+  b.tok -= 1;
+  if (chat) {
+    b.chatTok = Math.min(MP_LIM.chatBurst, b.chatTok + (now - b.chatAt) / MP_LIM.chatGapMs); b.chatAt = now;
+    if (b.chatTok < 1) return false;
+    b.chatTok -= 1;
+  }
+  return true;
+}
+const r51Int = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+
+/** Confere o formato de cada tipo de mensagem do convidado. Devolve a mensagem (talvez corrigida) ou null. */
+function r51Shape(m, pid) {
+  switch (m.t) {
+    case 'hello': return { t: 'hello', name: r51Clean(m.name, 24) || 'Jogador', heroId: typeof m.heroId === 'string' && m.heroId.length <= 64 ? m.heroId : null, tok: r51Str(m.tok, 64) || null };
+    case 'hero': return m.ch && typeof m.ch === 'object' && !Array.isArray(m.ch) ? m : null;
+    case 'click': {
+      if (typeof m.zone !== 'string' || !MP_ALLOWED_ZONES.has(m.zone)) return null;
+      if (typeof m.tag !== 'string' || !/^[A-Za-z][A-Za-z0-9-]{0,15}$/.test(m.tag)) return null;
+      const data = {};
+      if (m.data != null) {
+        if (typeof m.data !== 'object' || Array.isArray(m.data)) return null;
+        for (const [k, v] of Object.entries(m.data)) { if (!/^data-[a-z0-9-]{1,40}$/.test(k) || typeof v !== 'string' || v.length > 200) return null; data[k] = v; }
+      }
+      return { t: 'click', zone: m.zone, tag: m.tag.toUpperCase(), data, text: r51Str(m.text, 80), idx: r51Int(m.idx, 0, 500) ? m.idx : 0 };
+    }
+    case 'act': {
+      const a = m.a; if (!a || typeof a !== 'object' || !['city', 'travel', 'objective'].includes(a.k)) return null;
+      if (a.k !== 'objective' && (typeof a.id !== 'string' || a.id.length > 64)) return null;
+      return { t: 'act', a: { k: a.k, id: a.id } };
+    }
+    case 'chat': {
+      if (typeof m.text !== 'string') return null;
+      if (m.text.length > MP_LIM.chatMax) { try { MP.conns.get(pid)?.send({ t: 'toast', msg: 'Mensagem grande demais: não foi enviada.' }); } catch (_) {} return null; }
+      const text = m.text.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').trim().slice(0, 300);
+      return text ? { t: 'chat', text } : null;
+    }
+    case 'ctap': return r51Int(m.gx, 0, 99) && r51Int(m.gy, 0, 99) ? { t: 'ctap', gx: m.gx, gy: m.gy } : null;
+    case 'rolled': {
+      const dice = RollState.spectDice || RollState.opts?.dice;
+      if (!Array.isArray(m.vals) || !Array.isArray(dice) || m.vals.length !== dice.length) return null;
+      const ok = m.vals.every((v, i) => { const d = dice[i] || {}; return d.tens ? r51Int(v, 0, 90) && v % 10 === 0 : r51Int(v, 1, d.s | 0 || 20); });
+      return ok ? { t: 'rolled', vals: m.vals.slice() } : null;
+    }
+    case 'levelupdone': return typeof m.id === 'string' && r51Int(m.lvl, 2, 20) ? { t: 'levelupdone', id: m.id, lvl: m.lvl, rolled: Number.isFinite(m.rolled) ? m.rolled | 0 : 1, pick: typeof m.pick === 'string' ? m.pick.slice(0, 8) : null } : null;
+    case 'voice': return { t: 'voice', on: m.on === true };
+    case 'endturn': return { t: 'endturn', k: typeof m.k === 'string' ? m.k.slice(0, 120) : null };
+    case 'sync': case 'pong': case 'mclose': case 'rollok': case 'rollcancel': case 'bye': return { t: m.t };
+    default: return null;   // tipo desconhecido: ignorado
+  }
+}
+
+// ============================================================
+// HERÓI DO CONVIDADO: conferido e limitado pelo anfitrião
+// ============================================================
+let r51Catalog = null;
+function r51Items() {
+  if (r51Catalog) return r51Catalog;
+  r51Catalog = new Map();
+  try { Object.values(EQUIPMENT_PACKAGES).forEach(p => (p.items || []).forEach(it => { if (!r51Catalog.has(it.name)) r51Catalog.set(it.name, it); })); } catch (_) {}
+  try { SHOP_ITEMS.filter(i => i.type === 'consumable' || i.type === 'ration').forEach(it => { if (!r51Catalog.has(it.name)) r51Catalog.set(it.name, it); }); } catch (_) {}
+  return r51Catalog;
+}
+const R51_PLAIN = new Set(['misc', 'kit', 'tool', 'focus', 'clothing', 'ammo', 'ration', 'book']);
+/** Herói vindo de um convidado: só campos conhecidos, números dentro do possível na criação. */
+function r51CleanHero(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const pb = (typeof PLAYBOOKS !== 'undefined' ? PLAYBOOKS : []).find(p => p.id === raw.playbook);
+  const anc = (typeof ANCESTRIES !== 'undefined' ? ANCESTRIES : []).find(a => a.id === raw.ancestry);
+  if (!pb || !anc) return null;
+  const id = typeof raw.id === 'string' && /^[\w-]{4,64}$/.test(raw.id) ? raw.id : null; if (!id) return null;
+  const attrs = {}; (typeof ATTR_ORDER !== 'undefined' ? ATTR_ORDER : ['str', 'dex', 'con', 'int', 'wis', 'cha']).forEach(k => { const v = Number(raw.attributes?.[k]); attrs[k] = Number.isFinite(v) ? Math.max(3, Math.min(18, Math.round(v))) : 10; });
+  const sub = (anc.subraces || []).find(s => s.id === raw.subrace) || (anc.subraces || [])[0];
+  const die = (typeof CLASS_RULES !== 'undefined' && CLASS_RULES[pb.id]?.hitDie) || 8;
+  const hpCap = Math.max(1, die + Math.floor((attrs.con - 10) / 2) + (sub?.hpBonus || 0) + 1);
+  const hpMax = Math.max(1, Math.min(hpCap, Number(raw.hp?.max) | 0 || hpCap));
+  const cat = r51Items();
+  const inv = (Array.isArray(raw.inventory) ? raw.inventory : []).slice(0, 40).map(it => {
+    if (!it || typeof it !== 'object') return null;
+    const name = r51Clean(it.name, 60); if (!name) return null;
+    const base = cat.get(name);
+    const qty = Math.max(1, Math.min(20, Number(it.qty) | 0 || 1));
+    const iid = typeof it.id === 'string' && it.id.length <= 64 ? it.id : (typeof uuid === 'function' ? uuid() : String(Math.random()));
+    if (base) return { ...JSON.parse(JSON.stringify(base)), id: iid, qty, equipped: !!it.equipped };
+    // item fora do catálogo de criação: vira objeto comum, sem efeito de jogo
+    return { id: iid, name, type: R51_PLAIN.has(it.type) ? it.type : 'misc', qty, equipped: false };
+  }).filter(Boolean);
+  const spellIds = new Set((typeof SPELLS !== 'undefined' ? SPELLS : []).map(s => s.id));
+  const ch = {
+    id, name: r51Clean(raw.name, 24) || 'Herói', playbook: pb.id, ancestry: anc.id, subrace: sub?.id, background: r51Clean(raw.background, 40) || undefined,
+    level: 1, xp: 0, milestones: 0, attributes: attrs,
+    hp: { current: hpMax, max: hpMax, temp: 0 }, mana: { current: 0, max: 0 },
+    speed: Math.max(20, Math.min(35, Number(raw.speed) | 0 || 30)), size: r51Clean(raw.size, 12) || 'Médio',
+    gold: Math.max(0, Math.min(200, Number(raw.gold) | 0)),
+    inventory: inv,
+    spells: (Array.isArray(raw.spells) ? raw.spells : []).slice(0, 20).filter(s => s && spellIds.has(s.id)).map(s => ({ id: s.id, prepared: s.prepared !== false })),
+    skillChoices: (Array.isArray(raw.skillChoices) ? raw.skillChoices : []).slice(0, 8).map(s => r51Clean(s, 40)).filter(Boolean),
+    talents: (Array.isArray(raw.talents) ? raw.talents : []).slice(0, 6).map(s => r51Clean(s, 60)).filter(Boolean),
+    features: (Array.isArray(raw.features) ? raw.features : []).slice(0, 10).map(s => r51Clean(s, 60)).filter(Boolean),
+    conditions: [], deathSaves: { success: 0, failure: 0 }, inspiration: false, proficiencyBonus: 2, resources: {}, abilityUses: {},
+    portraitSeed: r51Clean(raw.portraitSeed, 60) || ('novo-' + id.slice(0, 8)),
+  };
+  const out = normalizeCharacter(ch);
+  try { out.mana.max = maxMP(out); out.mana.current = out.mana.max; } catch (_) {}
+  try { out.ac = Math.min(22, computeAC(out)); } catch (_) { out.ac = 10; }
+  try { refreshAbilities(out); } catch (_) {}
+  return out;
+}
+
+// ============================================================
+// SENHA (TOKEN) DE CADA HERÓI DE CONVIDADO
+// ============================================================
+MP.tok = MP.tok || {};
+const r51NewTok = () => { const a = new Uint8Array(12); (crypto.getRandomValues ? crypto.getRandomValues(a) : a.forEach((_, i) => { a[i] = Math.random() * 256; })); return [...a].map(b => b.toString(16).padStart(2, '0')).join(''); };
+const r51TokKey = (code, id) => 'mp-tok-' + code + '-' + id;
+/** Pode este peer assumir o herói h? (estado antes do 'hello') */
+function r51MayClaim(h, pid, tok) {
+  const ch = State.party.find(c => c.id === h); if (!ch || ch.merc) return false;
+  const cur = MP.owners[h];
+  if (cur === pid) return true;
+  if (MP.tok[h]) return typeof tok === 'string' && tok === MP.tok[h];
+  if (cur && cur !== 'host' && MP.conns.has(cur)) return false;   // o dono está conectado
+  const names = State.campaign.mpNames || {};
+  const hostName = String(MP.name || '').toLowerCase();
+  // herói do próprio anfitrião não pode ser tomado; herói de convidado (desta sala ou de jogo salvo) pode
+  return !!((MP.sesHeroes && MP.sesHeroes.has(h)) || (names[h] && names[h].toLowerCase() !== hostName));
+}
+// o anfitrião entrega a senha só ao dono, uma vez por conexão
+const _r51Broadcast = mpBroadcast;
+mpBroadcast = function () {
+  const r = _r51Broadcast.apply(this, arguments);
+  try {
+    if (mpHost() && !MP._inHello) {
+      let changed = false;
+      Object.entries(MP.owners || {}).forEach(([h, o]) => {
+        if (!o || o === 'host') return;
+        const c = MP.conns.get(o); if (!c || !c.open) return;
+        if (!MP.tok[h]) { MP.tok[h] = r51NewTok(); changed = true; }
+        c._r51tok = c._r51tok || {};
+        if (c._r51tok[h] !== MP.tok[h]) { c._r51tok[h] = MP.tok[h]; try { c.send({ t: 'tok', id: h, tok: MP.tok[h] }); } catch (_) {} }
+      });
+      if (changed) r51SaveRoomSoon();
+    }
+  } catch (_) {}
+  return r;
+};
+// sala nova: senhas novas (a sala reaberta com o mesmo código recupera as antigas)
+const _r51HostStart = mpHostStart;
+mpHostStart = async function () {
+  const want = MP.wantCode;
+  MP.tok = {};
+  const r = await _r51HostStart.apply(this, arguments);
+  try {
+    if (mpHost()) {
+      const d = JSON.parse(sessionStorage.getItem('vallis-mp-tok') || 'null');
+      if (d && d.code === MP.code && d.tok && (want === MP.code)) MP.tok = { ...d.tok };
+      // js34 reconectava no evento 'disconnected', que também dispara DENTRO de peer.destroy():
+      // a sala fechada voltava a se registrar no servidor (sala "fantasma", código preso).
+      MP.peer.removeAllListeners('disconnected');
+      MP.peer.on('disconnected', () => setTimeout(r51HostPeerFix, 1000));
+    }
+  } catch (_) {}
+  return r;
+};
+
+// ============================================================
+// ANFITRIÃO: porta de entrada de todas as mensagens
+// ============================================================
+const _r51HostMsg = mpHostMsg;
+mpHostMsg = function (conn, m) {
+  if (!conn) return;
+  const pid = conn.peer;
+  if (!r51Sane(m, m && m.t === 'hero' ? 64 * 1024 : MP_LIM.chars)) { MP.stats.invalid = (MP.stats.invalid || 0) + 1; return; }
+  if (!r51Rate(conn, m.t === 'chat')) { MP.stats.limited = (MP.stats.limited || 0) + 1; return; }
+  const s = r51Shape(m, pid);
+  if (!s) { MP.stats.invalid = (MP.stats.invalid || 0) + 1; return; }
+  try {
+    if (s.t === 'bye') { try { conn.close(); } catch (_) {} mpHostLost(pid); return; }
+    if (s.t === 'hero') return r51HostHero(conn, s);
+    if (s.t === 'hello') return r51HostHello(conn, s);
+    if (s.t === 'endturn') {
+      // "encerrar turno" atrasado (rede lenta, toque duplo) não encerra o turno seguinte
+      if (s.k ? s.k !== mpTurnKey() : Date.now() - (MP._turnAt || 0) < 1200) { MP.stats.staleEnd = (MP.stats.staleEnd || 0) + 1; return; }
+    }
+    return _r51HostMsg.call(this, conn, s);
+  } catch (e) { console.warn('mp: erro ao tratar mensagem', s.t, e); }
+};
+function r51HostHero(conn, m) {
+  const pid = conn.peer;
+  if (State.party.some(c => MP.owners[c.id] === pid && !c.merc)) { try { conn.send({ t: 'toast', msg: 'Você já tem um herói neste grupo.' }); } catch (_) {} mpResend(pid); return; }
+  if (State.party.length >= CONFIG.maxParty) { try { conn.send({ t: 'toast', msg: `O grupo já tem ${CONFIG.maxParty} heróis. Você acompanha a aventura e conversa pelo chat.` }); } catch (_) {} mpResend(pid); return; }
+  const ch = r51CleanHero(m.ch);
+  if (!ch || State.party.some(c => c.id === ch.id)) { try { conn.send({ t: 'toast', msg: 'Não foi possível aceitar esse herói. Crie outro.' }); } catch (_) {} return; }
+  return _r51HostMsg.call(this, conn, { t: 'hero', ch });
+}
+function r51HostHello(conn, m) {
+  const pid = conn.peer;
+  const before = { ...MP.owners };
+  const allowed = new Set(State.party.filter(c => r51MayClaim(c.id, pid, m.tok)).map(c => c.id));
+  if (m.heroId && !allowed.has(m.heroId)) {
+    try { conn.send({ t: 'toast', msg: 'Esse herói pertence a outro jogador. Escolha ou crie o seu.' }); } catch (_) {}
+    m = { ...m, heroId: null };
+  }
+  const willOwn = (m.heroId && allowed.has(m.heroId)) || State.party.some(c => MP.owners[c.id] === pid);
+  if (!willOwn && State.party.length >= CONFIG.maxParty) {
+    try { conn.send({ t: 'full', msg: `O grupo já tem ${CONFIG.maxParty} heróis. Você acompanha a aventura e conversa pelo chat.` }); } catch (_) {}
+  }
+  MP._inHello = true;
+  try { _r51HostMsg.call(this, conn, m); }
+  finally {
+    MP._inHello = false;
+    // ninguém ganha um herói que não podia assumir (ex.: pelo nome igual)
+    let fixed = false;
+    Object.keys(MP.owners).forEach(h => {
+      if (MP.owners[h] === pid && before[h] !== pid && !allowed.has(h)) { MP.owners[h] = before[h] || 'host'; fixed = true; }
+    });
+    const rr = MP.roster.find(x => x.id === pid);
+    if (rr) { const own = State.party.find(c => MP.owners[c.id] === pid); rr.heroId = own ? own.id : undefined; }
+    if (fixed) renderAll();
+    mpBroadcast();
+  }
+}
+// o "dono sumido" das rolagens (js39) também não entrega herói com senha a outro
+if (typeof mpActor === 'function') {
+  const _r51Actor = mpActor;
+  mpActor = function () {
+    const before = { ...MP.owners };
+    _r51Actor.apply(this, arguments);
+    Object.keys(MP.owners).forEach(h => {
+      const now = MP.owners[h];
+      if (now !== before[h] && now && now !== 'host' && MP.tok[h]) {
+        const rr = MP.roster.find(x => x.id === now);
+        if (!rr || rr.heroId !== h) MP.owners[h] = before[h];
+      }
+    });
+    const o = mpOwnerOfTurn(); if (o) return o;
+    const ch = activeChar(); return ch ? (MP.owners[ch.id] || 'host') : 'host';
+  };
+}
+
+// hora em que cada vez começou (para recusar "encerrar turno" atrasado)
+{
+  const _e = mpEndTurn;
+  mpEndTurn = function () { const k0 = mpTurnKey(); const r = _e.apply(this, arguments); if (mpTurnKey() !== k0) MP._turnAt = Date.now(); return r; };
+}
+// ---------- conexões do anfitrião: proteção e vigia do WebRTC ----------
+const _r51HostConn = mpHostConn;
+mpHostConn = function (conn) {
+  r51Guard(conn, MP_LIM.hostBytes);
+  return _r51HostConn.apply(this, arguments);
+};
+/** Estado da conexão WebRTC: 'failed'/'closed' = saiu; 'disconnected' por mais de 10 s = saiu. */
+function r51PcState(c) { const pc = c && c.peerConnection; return pc ? (pc.connectionState || pc.iceConnectionState || '') : ''; }
+setInterval(() => {
+  if (!mpHost()) return;
+  const now = Date.now();
+  MP.conns.forEach((c, pid) => {
+    const st = r51PcState(c);
+    if (st === 'failed' || st === 'closed') { try { c.close(); } catch (_) {} mpHostLost(pid); return; }
+    if (st === 'disconnected') { c._r51disc = c._r51disc || now; if (now - c._r51disc > 10000) { try { c.close(); } catch (_) {} mpHostLost(pid); } }
+    else c._r51disc = 0;
+  });
+}, 1000);
+// quem sai com uma rolagem na mão: a rolagem passa ao anfitrião (não fica presa)
+const _r51Lost = mpHostLost;
+mpHostLost = function (pid) {
+  const had = MP.conns.has(pid);
+  const r = _r51Lost.apply(this, arguments);
+  if (had && mpHost() && RollState.remote === pid && !RollState.done) {
+    const o = RollState.opts;
+    if (RollState.values) { try { svRemoteDone(pid, true); } catch (_) {} }
+    else if (o && !o.free) {
+      RollState.remote = null; RollState.done = true;
+      try { closeModal('#modal-dice'); } catch (_) {}
+      try { svSendAll({ t: 'rollclose' }); } catch (_) {}
+      setTimeout(() => { try { openRoll(o); showToast('O jogador saiu: a rolagem passou ao anfitrião.', 'info', 3000); } catch (_) {} }, 250);
+    }
+  }
+  return r;
+};
+// pareamento do anfitrião caiu (rede): tenta de novo até voltar
+function r51HostPeerFix() {
+  if (!mpHost() || MP._leaving || !MP.peer || MP.peer.destroyed || !MP.peer.disconnected) return;
+  if (MP._r51fixAt && Date.now() - MP._r51fixAt < 4000) return;
+  MP._r51fixAt = Date.now();
+  try { MP.peer.reconnect(); } catch (_) {}
+}
+setInterval(r51HostPeerFix, 5000);
+
+// ============================================================
+// CONVIDADO: mensagens do anfitrião, senha, saída e reconexão
+// ============================================================
+const _r51GuestMsg = mpGuestMsg;
+mpGuestMsg = function (m) {
+  if (!m || typeof m !== 'object' || typeof m.t !== 'string') return;
+  if (m.t === 'state' && (!m.s || typeof m.s !== 'object' || !Array.isArray(m.s.party))) return;
+  if (m.t === 'tok') { if (typeof m.id === 'string' && typeof m.tok === 'string') { try { localStorage.setItem(r51TokKey(MP.code, m.id), m.tok); } catch (_) {} } return; }
+  if (m.t === 'full') {
+    MP.askedHero = true; MP.lastRx = Date.now();
+    if ($('#modal-creation')?.classList.contains('open')) closeModal('#modal-creation');
+    showToast(String(m.msg || 'O grupo está cheio.'), 'warning', 6000); mpSystem(mpEsc(String(m.msg || 'O grupo está cheio.')));
+    return;
+  }
+  if (m.t === 'bye') {
+    MP.lastRx = Date.now(); MP._hostBye = true;
+    mpSystem('O anfitrião fechou o jogo. Quando ele reabrir a sala, você volta sozinho, com o mesmo herói.');
+    showToast('O anfitrião saiu. Aguardando a sala reabrir…', 'warning', 5000);
+    const h = MP.host; MP.host = null; try { h && h.close(); } catch (_) {}
+    mpGuestReconnect(); return;
+  }
+  if (m.t === 'toast' && typeof m.msg !== 'string') return;
+  try { return _r51GuestMsg.apply(this, arguments); } catch (e) { console.warn('mp: estado do anfitrião não aplicado', e); }
+};
+// toda conexão de jogo: proteção na chegada; o 'hello' leva a senha do herói
+if (typeof Peer === 'function' && Peer.prototype && Peer.prototype.connect) {
+  const _r51Connect = Peer.prototype.connect;
+  Peer.prototype.connect = function () {
+    const c = _r51Connect.apply(this, arguments);
+    try {
+      r51Guard(c, MP_LIM.guestBytes);
+      const send = c.send.bind(c);
+      c.send = function (m) {
+        if (m && m.t === 'hello' && m.heroId && !m.tok) { try { m = { ...m, tok: localStorage.getItem(r51TokKey(MP.code || r51Clean(m.code, 8), m.heroId)) || undefined }; } catch (_) {} }
+        if (m && m.t === 'endturn' && !m.k) { try { m = { ...m, k: mpTurnKey() }; } catch (_) {} }
+        if (m && m.t === 'chat' && typeof m.text === 'string' && m.text.length > MP_LIM.chatMax) { showToast('Mensagem grande demais.', 'warning', 2500); return; }
+        return send(m);
+      };
+    } catch (_) {}
+    return c;
+  };
+}
+// MP.host nunca fica nulo para quem toca na tela: durante a reconexão o toque é recusado com aviso
+{
+  let _host = MP.host || null; let warnAt = 0;
+  const DEAD = { open: false, peer: null, peerConnection: null, on() {}, close() {}, send() { if (Date.now() - warnAt > 2500) { warnAt = Date.now(); showToast('Sem conexão com o anfitrião. Aguarde a reconexão…', 'warning', 2500); } } };
+  Object.defineProperty(MP, 'host', { configurable: true, enumerable: true, get() { return _host || (MP.role === 'guest' ? DEAD : null); }, set(v) { _host = v || null; } });
+}
+// avisa o anfitrião ao fechar/recarregar a aba (ele não espera 30 s para perceber)
+window.addEventListener('pagehide', () => {
+  try {
+    if (mpGuest() && MP.host && MP.host.open && !MP._left) MP.host.send({ t: 'bye' });
+    else if (mpHost()) { r51SaveRoomNow(); svSendAll({ t: 'bye' }); }
+  } catch (_) {}
+});
+// reconexão do convidado: sem limite curto, sem confirm() bloqueante, com aviso fixo na tela
+mpGuestReconnect = async function () {
+  if (MP._reconn || !mpGuest() || MP._left) return;
+  MP._reconn = true; MP._gaveUp = false; MP._reTry = 0; const t0 = Date.now();
+  if (!MP._hostBye) { mpSystem('A conexão com o anfitrião caiu. Tentando voltar à sala…'); showToast('Conexão perdida. Reconectando…', 'warning', 3000); }
+  r51NetBar();
+  try {
+    while (mpGuest() && !MP._left && Date.now() - t0 < 30 * 60e3) {
+      MP._reTry++; r51NetBar();
+      try {
+        let peer = MP.peer;
+        if (peer && !peer.destroyed && peer.disconnected) { try { peer.reconnect(); } catch (_) {} await mpWait(1500); }
+        if (!peer || peer.destroyed || peer.disconnected) {
+          try { peer?.destroy(); } catch (_) {}
+          peer = await mpNewPeer(); MP.peer = peer; MP.myId = peer.id; peer.on('call', mpOnCall);
+        }
+        if (await mpGuestConnectOnce(peer)) { MP._hostBye = false; mpSystem('De volta à sala.'); showToast('Reconectado à sala.', 'success', 2000); return; }
+      } catch (_) {}
+      await mpWait(Math.min(8000, 1500 + MP._reTry * 700));
+    }
+    if (mpGuest() && !MP._left) { MP._gaveUp = true; mpSystem('Não foi possível voltar à sala. Toque em "Tentar de novo" ou saia da sala.'); }
+  } finally { MP._reconn = false; r51NetBar(); }
+};
+// o convidado também vigia o WebRTC: canal morto é refeito sem esperar 20 s
+setInterval(() => {
+  if (!mpGuest() || MP._reconn || MP._left) return;
+  const h = MP.host; if (!h || !h.peerConnection) return;
+  const st = r51PcState(h); const now = Date.now();
+  if (st === 'failed' || st === 'closed' || (st === 'disconnected' && (MP._r51disc = MP._r51disc || now) && now - MP._r51disc > 8000)) {
+    MP._r51disc = 0; MP.host = null; try { h.close(); } catch (_) {} mpGuestReconnect();
+  } else if (st !== 'disconnected') MP._r51disc = 0;
+}, 1000);
+/** Aviso fixo no topo enquanto o convidado está sem o anfitrião. */
+function r51NetBar() {
+  let bar = document.getElementById('mp-net');
+  const show = mpGuest() && !MP._left && (MP._reconn || MP._gaveUp || !(MP.host && MP.host.open));
+  if (!show) { bar?.remove(); return; }
+  if (!bar) {
+    document.body.insertAdjacentHTML('beforeend', '<div id="mp-net" role="status" aria-live="polite" style="position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top,0px) + 6px);z-index:9999;background:#3b2414;color:#f6e9c8;border:2px solid #c9a227;border-radius:10px;padding:8px 10px;font:600 14px/1.3 Georgia,serif;display:flex;gap:8px;align-items:center;justify-content:space-between;box-shadow:0 4px 14px rgba(0,0,0,.4)"><span id="mp-net-t"></span><span style="display:flex;gap:6px"><button type="button" id="mp-net-retry" class="btn btn-secondary" style="padding:4px 8px">Tentar de novo</button><button type="button" id="mp-net-leave" class="btn btn-secondary" style="padding:4px 8px">Sair</button></span></div>');
+    bar = document.getElementById('mp-net');
+    bar.querySelector('#mp-net-retry').addEventListener('click', (e) => { e.stopPropagation(); MP._gaveUp = false; mpGuestReconnect(); });
+    bar.querySelector('#mp-net-leave').addEventListener('click', (e) => { e.stopPropagation(); mpLeave(); });
+  }
+  const t = MP._gaveUp ? 'Sem conexão com a sala.' : MP._hostBye ? 'O anfitrião saiu. Esperando a sala reabrir…' : `Sem conexão com o anfitrião. Reconectando… (tentativa ${MP._reTry || 1})`;
+  bar.querySelector('#mp-net-t').textContent = t;
+  bar.querySelector('#mp-net-retry').style.display = MP._gaveUp ? '' : 'none';
+}
+setInterval(r51NetBar, 1000);
+
+// ============================================================
+// SALA LEMBRADA FORA DA ABA (fechar e abrir o jogo de novo)
+// ============================================================
+// O anfitrião guarda a sala no IndexedDB (a aba nova não tem o sessionStorage da antiga);
+// o convidado guarda só o código e o nome no localStorage.
+let r51SaveT = 0;
+function r51SaveRoomNow() {
+  if (!mpHost()) return;
+  try {
+    sessionStorage.setItem('vallis-mp-tok', JSON.stringify({ code: MP.code, tok: MP.tok }));
+    const d = sessionStorage.getItem('vallis-mp-host');
+    if (d) IDB.save('mp-room', { rec: d, tok: { code: MP.code, tok: MP.tok }, at: Date.now() }).catch(() => {});
+  } catch (_) {}
+}
+function r51SaveRoomSoon() { if (!r51SaveT) r51SaveT = setTimeout(() => { r51SaveT = 0; r51SaveRoomNow(); }, 2500); }
+setInterval(() => { if (mpHost()) r51SaveRoomSoon(); }, 5000);
+setInterval(() => {
+  if (!mpGuest() || MP._left) return;
+  // (js48 guarda o herói escolhido só nesta aba; aqui ele vai junto, para o botão "Voltar à sala" de uma aba nova)
+  try { const g = JSON.parse(sessionStorage.getItem('vallis-mp-guest') || 'null'); if (g) localStorage.setItem('vallis-mp-guest-ls', JSON.stringify({ ...g, heroId: MP.myHeroId || null })); } catch (_) {}
+}, 3000);
+{
+  const _l = mpLeave;
+  mpLeave = function () {
+    try { localStorage.removeItem('vallis-mp-guest-ls'); sessionStorage.removeItem('vallis-mp-tok'); IDB.delete('mp-room').catch(() => {}); } catch (_) {}
+    MP._left = true; MP._leaving = true;
+    try { return _l.apply(this, arguments); } finally { MP._leaving = false; r51NetBar(); }
+  };
+}
+// aba nova: traz de volta a sala lembrada e mostra o botão "Reabrir/Voltar à sala"
+(async () => {
+  try {
+    const fresh = (x) => x && x.code && Date.now() - (x.at || 0) < 3 * 3600e3;
+    if (!sessionStorage.getItem('vallis-mp-host')) {
+      const r = await IDB.load('mp-room');
+      if (r && r.rec) { const d = JSON.parse(r.rec); if (fresh(d)) { sessionStorage.setItem('vallis-mp-host', r.rec); if (r.tok) sessionStorage.setItem('vallis-mp-tok', JSON.stringify(r.tok)); } }
+    }
+    if (!sessionStorage.getItem('vallis-mp-guest') && !sessionStorage.getItem('vallis-mp-host')) {
+      const g = JSON.parse(localStorage.getItem('vallis-mp-guest-ls') || 'null');
+      if (fresh(g)) { sessionStorage.setItem('vallis-mp-guest', JSON.stringify(g)); if (g.heroId) sessionStorage.setItem('mp-hero-' + g.code, g.heroId); }
+    }
+  } catch (_) {}
+  setTimeout(() => { try { if (!mpOn() && $('#title-page')?.classList.contains('open')) mpOfferResume(); } catch (_) {} }, 350);
+})();
+
+// ============================================================
+// ENTRAR NA SALA: trava, código conferido e mensagens claras
+// ============================================================
+{
+  const _j = mpJoin;
+  mpJoin = async function (codeRaw, name) {
+    const st = () => document.getElementById('mp-joinst');
+    const say = (t) => { const s = st(); if (s) s.textContent = t; };
+    if (mpOn()) { say('Você já está numa sala.'); return; }
+    if (MP._joinBusy && Date.now() - MP._joinBusy < 17000) return;   // clique duplo / Enter repetido
+    const code = String(codeRaw || '').toUpperCase().replace(/[\s-]/g, '');
+    if (!code) { say('Digite o código que o anfitrião passou.'); return; }
+    if (code.length !== 5 || [...code].some(ch => !MP_CODE_ABC.includes(ch))) { say('Código inválido. O código da sala tem 5 letras e números (ex.: K7RM3). Confira com o anfitrião.'); return; }
+    name = r51Clean(name, 24) || 'Jogador';
+    MP._joinBusy = Date.now();
+    const btn = document.querySelector('#mp-joinform button[type=submit]'); if (btn) btn.disabled = true;
+    const before = new Set();
+    MP._joinPeers = [];
+    try { await _j.call(this, code, name); } catch (e) { say('Não foi possível entrar: ' + (e?.message || e)); }
+    // acompanha o resultado: entrou, sala inexistente/encerrada ou sem resposta
+    const t0 = Date.now();
+    const watch = setInterval(() => {
+      const s = st(); const txt = s?.textContent || '';
+      const done = mpGuest() || Date.now() - t0 > 16500 || /Nenhuma sala|não respondeu|Sem conexão|inválido|Não foi possível/i.test(txt);
+      if (!done) return;
+      clearInterval(watch); MP._joinBusy = 0;
+      const b = document.querySelector('#mp-joinform button[type=submit]'); if (b) b.disabled = false;
+      if (!mpGuest()) {
+        if (/Nenhuma sala/.test(txt)) say(`Nenhuma sala aberta com o código ${code}. Ela pode ter sido encerrada ou o código está errado. Confira com o anfitrião e tente de novo.`);
+        else if (!/não respondeu|Sem conexão|inválido|Não foi possível/i.test(txt)) say(`A sala ${code} não respondeu. Ela pode ter sido encerrada, ou a rede está bloqueando a conexão. Tente de novo.`);
+        MP._joinPeers.forEach(p => { try { p.destroy(); } catch (_) {} }); MP._joinPeers = [];
+      }
+    }, 250);
+  };
+  // guarda os pareamentos abertos durante a tentativa (para fechar se a sala não existir)
+  const _np = mpNewPeer;
+  mpNewPeer = async function () { const p = await _np.apply(this, arguments); if (MP._joinBusy && !mpOn() && Array.isArray(MP._joinPeers)) MP._joinPeers.push(p); return p; };
+}
+
+// ============================================================
+// VOZ: mensagens certas para cada erro do microfone; só gente da sala liga
+// ============================================================
+mpToggleMic = async function () {
+  if (!mpOn() || MP.mic.busy) return;
+  if (MP.mic.on) { mpMicOff(); return; }
+  MP.mic.busy = true;
+  try {
+    if (!MP.mic.stream) {
+      if (!window.isSecureContext) throw Object.assign(new Error('insecure'), { name: 'InsecureContext' });
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw Object.assign(new Error('nomedia'), { name: 'NoMedia' });
+      MP.mic.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      mpWatch(MP.myId, MP.mic.stream);
+    }
+    MP.mic.stream.getAudioTracks().forEach(t => { t.enabled = true; });
+    MP.mic.on = true; mpMicUI();
+    mpCallEveryone();
+    if (mpGuest()) MP.host.send({ t: 'voice', on: true }); else { const r = MP.roster.find(x => x.id === 'host'); if (r) r.voice = true; mpBroadcastSoon(); }
+  } catch (e) {
+    MP.mic.on = false; try { mpMicUI(); } catch (_) {}
+    const n = e && e.name;
+    const msg = n === 'NotAllowedError' || n === 'SecurityError' || n === 'PermissionDeniedError'
+      ? 'Permissão do microfone negada. Libere o microfone para este site (cadeado na barra de endereço) e toque de novo. O chat de texto continua funcionando.'
+      : n === 'NotFoundError' || n === 'OverconstrainedError' || n === 'DevicesNotFoundError' ? 'Nenhum microfone encontrado neste aparelho. O chat de texto continua funcionando.'
+      : n === 'NotReadableError' || n === 'AbortError' || n === 'TrackStartError' ? 'O microfone está ocupado por outro aplicativo. Feche-o e tente de novo.'
+      : n === 'InsecureContext' ? 'A voz só funciona com o jogo aberto pelo endereço https (GitHub Pages).'
+      : n === 'NoMedia' ? 'Este navegador não oferece microfone aqui. O chat de texto continua funcionando.'
+      : 'Não foi possível ligar o microfone. O chat de texto continua funcionando.';
+    showToast(msg, 'error', 6000);
+  } finally { MP.mic.busy = false; }
+};
+mpOnCall = function (call) {
+  const hostPid = MP_PREFIX + MP.code;
+  const member = mpHost() ? MP.conns.has(call.peer) : (call.peer === hostPid || (MP.roster || []).some(r => r.peer === call.peer || r.id === call.peer));
+  if (!member) { try { call.close(); } catch (_) {} return; }
+  const from = call.peer === hostPid ? 'host' : call.peer;   // o remetente vem da conexão, não do que a chamada diz
+  try { call.answer(); } catch (_) { return; }
+  MP.calls.set('in:' + call.peer, call);
+  call.on('stream', (stream) => {
+    let a = document.getElementById('mp-a-' + from);
+    if (!a) { a = document.createElement('audio'); a.id = 'mp-a-' + from; a.autoplay = true; a.playsInline = true; document.body.appendChild(a); }
+    a.srcObject = stream; a.play?.().catch(() => {});
+    try { mpWatch(from, stream); } catch (_) {}
+  });
+  call.on('close', () => { MP.calls.delete('in:' + call.peer); MP.levels.delete(from); });
+  call.on('error', () => { MP.calls.delete('in:' + call.peer); });
+};
+// ============================================================
 // FIM DO ARQUIVO — VALLIS: A CHAMA NEGRA
 // ============================================================
 </script>
