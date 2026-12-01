@@ -4172,7 +4172,6 @@ function selectPlaybook(id) {
   CreationState.playbook = id;
   ensureSkillPicks();
   // v3: já sugere atributos, origem e kit para a classe (o jogador pode mudar)
-  if (CreationState.attrMethod === 'pointbuy') suggestPointBuy();
   const pb = PLAYBOOKS.find(p => p.id === id);
   if (!CreationState.ancestry) { CreationState.ancestry = 'humano'; CreationState.subrace = ANCESTRIES.find(a => a.id === 'humano')?.subraces?.[0]?.id || null; }
   if (!CreationState.background) CreationState.background = { guerreiro: 'forasteiro', ladino: 'criminoso', mago: 'erudito', clerigo: 'acolithe', druida: 'forasteiro', bard: 'artista' }[id] || BACKGROUNDS[0].id;
@@ -14432,7 +14431,7 @@ openCreation = function (mode = 'new') {
   const m = mode === 'new' ? attrMethodSetting() : attrMethodNow();
   selectAttrMethod(m);
   const note = $('#step-2 .wiz-hint');
-  if (note) note.innerHTML = `Atributos somam ao d20 nos testes. Método desta partida: <strong>${ATTR_METHODS[m].name}</strong>${m === 'pointbuy' ? ' (já sugerimos a melhor distribuição para sua classe; mude se quiser)' : m === 'standard' ? ' (toque num atributo e escolha um valor)' : ' (role os dados)'}.`;
+  if (note) note.innerHTML = `Atributos somam ao d20 nos testes. Método desta partida: <strong>${ATTR_METHODS[m].name}</strong>${m === 'pointbuy' ? ' (distribua os 27 pontos ou toque em «Sugerir para a classe»)' : m === 'standard' ? ' (toque num atributo e escolha um valor)' : ' (role os dados)'}.`;
   updateCreationUI();
 };
 const _ajQuick = quickCreate;
