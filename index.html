@@ -2075,6 +2075,31 @@ body.mp-on .header-actions { gap: 4px; flex: none; }
 /* centraliza a letra na página desenhada da moldura (página ocupa 36–84% x 24–73% da arte) */
 .dcap { position: relative; padding: 0 !important; }
 .dcap::after { position: absolute; left: 36%; right: 16%; top: 24%; bottom: 27%; display: flex; align-items: center; justify-content: center; font-size: 1.45em; transform: none; }
+
+/* ===== criação: raça por brasões, detalhe ao tocar, origem em abas ===== */
+#ancestry-grid { grid-template-columns: repeat(3, 1fr) !important; gap: 6px; }
+.race-pick { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; border: 1px solid #b99a5e; border-radius: 8px; background: rgba(255,248,228,0.6); font-variant: small-caps; font-size: 0.95rem; color: #3a2412; cursor: pointer; }
+.race-pick .emblem { width: 58px; height: 58px; }
+.race-pick.selected { border: 2px solid #8b1a1a; background: rgba(160,40,30,0.12); color: #8b1a1a; }
+.race-detail { margin: 0.6rem 0 0.3rem; padding: 0.6rem 0.7rem; border: 1px solid #b99a5e; border-radius: 8px; background: rgba(255,250,235,0.7); }
+.rd-head { display: flex; gap: 0.6rem; align-items: flex-start; }
+.rd-head .emblem { width: 64px; height: 64px; flex: none; }
+.rd-head h3 { margin: 0; color: #8b1a1a; }
+.rd-head p { margin: 0.15rem 0; font-size: 0.95rem; }
+.race-detail h4 { margin: 0.5rem 0 0.2rem; font-variant: small-caps; color: #8b1a1a; }
+.rd-traits { list-style: none; margin: 0; padding: 0; }
+.rd-traits li { display: flex; gap: 0.5rem; align-items: flex-start; margin: 0.3rem 0; font-size: 0.93rem; }
+.rt-ic { width: 38px; height: 38px; flex: none; object-fit: contain; }
+.subrace-btn { display: flex; flex-direction: column; align-items: flex-start; text-align: left; width: 100%; padding: 0.45rem 0.6rem; }
+.subrace-btn span { font-size: 0.88rem; font-style: italic; }
+.origin-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-bottom: 0.5rem; }
+.origin-tabs button { min-height: 40px; border: 1px solid #b99a5e; border-radius: 8px 8px 3px 3px; background: rgba(255,248,228,0.7); font-variant: small-caps; color: #5a3a1c; }
+.origin-tabs button.on { background: linear-gradient(180deg, #a3201b, #7a1512); color: #f6e2b0; border-color: #6e1212; }
+#step-3[data-sub="raca"] .os-antecedente, #step-3[data-sub="raca"] .os-pericias,
+#step-3[data-sub="antecedente"] .os-raca, #step-3[data-sub="antecedente"] #ancestry-grid, #step-3[data-sub="antecedente"] #subrace-row, #step-3[data-sub="antecedente"] .os-pericias,
+#step-3[data-sub="pericias"] .os-raca, #step-3[data-sub="pericias"] #ancestry-grid, #step-3[data-sub="pericias"] #subrace-row, #step-3[data-sub="pericias"] .os-antecedente { display: none !important; }
+.rd-lore { margin: 0 0 0.2rem; font-size: 0.93rem; font-style: italic; text-align: justify; }
+.subrace-btn { flex-direction: row !important; gap: 0.5rem; align-items: flex-start !important; } .subrace-btn > div { display: flex; flex-direction: column; } .subrace-btn em { display: block; margin-top: 0.15rem; }
 </style>
 </head>
 <body>
@@ -2225,14 +2250,16 @@ body.mp-on .header-actions { gap: 4px; flex: none; }
         </div>
         <div class="wizard-error" id="wizard-error-2" aria-live="polite"></div>
       </div>
-      <div class="creation-panel" id="step-3" role="tabpanel">
-        <div class="section-title">Ancestralidade</div>
+      <div class="creation-panel" id="step-3" role="tabpanel" data-sub="raca">
+        <nav class="origin-tabs"><button type="button" data-osub="raca">1 · Raça</button><button type="button" data-osub="antecedente">2 · Antecedente</button><button type="button" data-osub="pericias">3 · Perícias</button></nav>
+        <div class="section-title os-raca">Raça</div>
         <div class="ancestry-grid" id="ancestry-grid" role="radiogroup" aria-label="Ancestralidade"></div>
+        <div id="race-detail" class="race-detail os-raca"></div>
         <div class="subrace-row" id="subrace-row" role="radiogroup" aria-label="Sub-raça"></div>
-        <div class="section-title" style="margin-top:1rem">Antecedente</div>
-        <div class="background-grid" id="background-grid" role="radiogroup" aria-label="Antecedente"></div>
-        <div class="section-title" style="margin-top:1rem">Perícias</div>
-        <div id="skill-picker"></div>
+        <div class="section-title os-antecedente">Antecedente</div>
+        <div class="background-grid os-antecedente" id="background-grid" role="radiogroup" aria-label="Antecedente"></div>
+        <div class="section-title os-pericias">Perícias</div>
+        <div id="skill-picker" class="os-pericias"></div>
       </div>
       <div class="creation-panel" id="step-4" role="tabpanel">
         <p class="wiz-hint">Escolha seu kit inicial. Todos trazem 2 Poções de Cura.</p>
@@ -16636,6 +16663,175 @@ randomHeroName = function () {
   }
   const n = `${nmSyllable()} ${nmPick(pool.s)}`; nmRemember(n); return n;
 };
+// ============================================================
+// PARTE 47: RAÇAS EXPLICADAS (traços que valem no jogo), ORIGEM EM 3 ABAS, TRAÇOS NA FICHA
+// ============================================================
+const RACE_TRAITS = {
+  humano: [{ k: 'versatil', n: 'Versátil', d: 'Padrão: +1 em todos os atributos, bom em tudo. Variante: +1 FOR e DES, uma perícia extra e o talento Robusto (+2 PV máximos por nível): mais vida e mais perícias, menos atributos.' }],
+  elfo: [{ k: 'sentidos', n: 'Sentidos Aguçados', d: 'Percepção treinada: nota emboscadas, armadilhas e mentiras com mais facilidade.' },
+         { k: 'feerico', n: 'Linhagem Feérica', d: 'Imune ao sono mágico: nenhum feitiço faz um elfo perder o turno dormindo.' }],
+  anao: [{ k: 'resiliencia', n: 'Resiliência Anã', d: 'Resistência a veneno: sofre metade do dano de veneno (aranhas, lâminas envenenadas, gases).' }],
+  halfling: [{ k: 'sortudo', n: 'Sortudo', d: 'Quando tira 1 natural no d20, rola de novo. Escapa da maioria dos erros desastrosos.' }],
+  tiefling: [{ k: 'infernal', n: 'Resistência Infernal', d: 'Resistência a fogo: metade do dano de chamas, bolas de fogo e do sopro do dragão.' }],
+  dragonborn: [{ k: 'sopro', n: 'Sopro Dracônico', d: 'Uma vez por descanso, sopra fogo num cone curto: 2d6 (3d6 no nível 6) em todos os inimigos próximos.' },
+               { k: 'infernal', n: 'Escamas de Fogo', d: 'Resistência a fogo: metade do dano de chamas.' }],
+};
+const RACE_LORE = {
+  humano: 'Chegaram a Vallis pelo mar há quatro séculos, fugindo de um império que ruiu. Ergueram o Vale dos Ventos sobre ruínas élficas e hoje são a maioria nas cidades, nas estradas e nos exércitos. Vivem pouco e, por isso, fazem tudo com pressa.',
+  elfo: 'Os primeiros a andar no Reino. As Matas Sussurrantes eram uma única floresta élfica antes dos machados humanos. Vivem séculos, lembram-se da última vez que a Chama Negra queimou e desconfiam de quem jura que ela está morta.',
+  anao: 'Descem de clãs que escavaram as Montanhas de Ferro por mil anos. Seus salões de forja caíram para goblins e para o Golem que eles mesmos ergueram. Agora vagam pelas cidades humanas vendendo o martelo e esperando o dia de retomar a casa.',
+  halfling: 'Vieram em carroças coloridas pelas planícies do sul e se espalharam por todas as aldeias do Vale. Ninguém lembra de onde vieram, nem eles, e isso não os preocupa. Dizem que a sorte é parente da família.',
+  tiefling: 'Netos de um pacto antigo: uma família nobre de Porto Livre vendeu a alma a um senhor infernal e os chifres apareceram nos filhos. São temidos nas aldeias e cobiçados pelos cultistas da Chama Negra, que juram que o sangue deles abre portas.',
+  dragonborn: 'Nasceram dos ovos que os dragões vermelhos abandonaram ao fugir do Reino. Criados por monges nas Ruínas do Sol, carregam a vergonha de ter o mesmo sangue da fera do covil, e muitos lutam para provar que não são iguais a ela.',
+};
+const SUBRACE_INFO = {
+  'humano-padrao': '+1 em todos os atributos. Simples e equilibrado.',
+  'humano-variante': '+1 FOR e +1 DES, uma perícia extra à escolha e Robusto: +2 PV máximos por nível. Ótimo para quem fica na linha de frente.',
+  'alto-elfo': '+1 INT. Bom para magos.',
+  'elfo-da-floresta': '+1 SAB e passos mais rápidos. Bom para druidas e ladinos.',
+  'drow': '+1 CAR. Bom para bardos.',
+  'anao-da-colina': '+1 SAB e +1 PV máximo por nível. O anão mais difícil de derrubar.',
+  'anao-da-montanha': '+2 FOR e treino em armaduras leves e médias, mesmo sendo mago ou bardo.',
+  'pes-leve': '+1 CAR. Discreto e carismático.',
+  'robusto': '+1 CON e resistência a veneno.',
+  'tiefling-padrao': 'Sem ajuste extra.',
+  'tiefling-zariel': '+1 FOR e −1 INT: um tiefling guerreiro.',
+  'dragonborn-padrao': 'Sem ajuste extra.',
+};
+const raceTraitIcon = (anc, t) => (SD('rt-' + t.k) ? pimg('rt-' + t.k, 'rt-ic') : (SD('em-' + anc) ? pimg('em-' + anc, 'rt-ic') : ''));
+// Linhagem Feérica: elfos não ficam adormecidos
+{ const _rtBegin = beginTurn; beginTurn = function () { try { const c = getCombat(); c?.entities.forEach(e => { if (e.team === 'party' && e.cond?.asleep && charOf(e)?.ancestry === 'elfo') delete e.cond.asleep; }); } catch (_) {} return _rtBegin.apply(this, arguments); }; }
+
+// ---- seleção de raça: só brasão e nome; tocar mostra tudo ----
+renderAncestries = function () {
+  const cs = CreationState;
+  $('#ancestry-grid').innerHTML = ANCESTRIES.map(a => `<button type="button" class="race-pick ${cs.ancestry === a.id ? 'selected' : ''}" data-id="${a.id}" role="radio" aria-checked="${cs.ancestry === a.id}">${SD('em-' + a.id) ? pimg('em-' + a.id, 'emblem') : ''}<span>${a.name}</span></button>`).join('');
+  const a = ANCESTRIES.find(x => x.id === cs.ancestry);
+  const box = $('#race-detail'); if (!a) { box.innerHTML = '<p class="wiz-hint">Toque numa raça para ver o que ela oferece.</p>'; $('#subrace-row').innerHTML = ''; return; }
+  const bonus = Object.entries(a.abilityBonuses || {}).map(([k, v]) => `${ATTR_LABELS[k]} ${signed(v)}`).join(' · ');
+  box.innerHTML = `<div class="rd-head">${SD('em-' + a.id) ? pimg('em-' + a.id, 'emblem') : ''}<div><h3>${a.name}</h3><p>${a.desc}</p><p class="rd-bonus"><strong>Atributos:</strong> ${bonus}</p></div></div>
+    ${RACE_LORE[a.id] ? `<h4>Origem</h4><p class="rd-lore">${RACE_LORE[a.id]}</p>` : ''}<h4>Traços da raça</h4><ul class="rd-traits">${(RACE_TRAITS[a.id] || []).map(t => `<li>${raceTraitIcon(a.id, t)}<div><strong>${t.n}</strong><br>${t.d}</div></li>`).join('')}</ul>
+    ${(a.subraces || []).length > 1 ? '<h4>Escolha a variação</h4>' : ''}`;
+  const subs = a.subraces || [];
+  $('#subrace-row').innerHTML = subs.length > 1 ? subs.map(s => `<button type="button" class="subrace-btn ${cs.subrace === s.id ? 'selected' : ''}" data-sub="${s.id}" role="radio" aria-checked="${cs.subrace === s.id}">${subIcon(s.id)}<div><strong>${s.name}</strong><span>${SUBRACE_INFO[s.id] || ''}</span></div></button>`).join('') : '';
+};
+
+// ---- Origem em três abas: Raça, Antecedente, Perícias ----
+const OSUBS = ['raca', 'antecedente', 'pericias'];
+function originSub() { return CreationState.osub || 'raca'; }
+function setOriginSub(s) {
+  CreationState.osub = s; const p = $('#step-3'); if (p) p.dataset.sub = s;
+  $$('.origin-tabs [data-osub]').forEach(b => b.classList.toggle('on', b.dataset.osub === s));
+  updateCreationNext(); const body = $('#modal-creation .modal-body'); if (body) body.scrollTop = 0;
+}
+function originSubValid(s) { const cs = CreationState; return s === 'raca' ? !!cs.ancestry : s === 'antecedente' ? !!cs.background : stepIsValid(3); }
+const _osNext = nextCreationStep, _osPrev = prevCreationStep, _osUI = updateCreationUI, _osBtn = updateCreationNext;
+nextCreationStep = function () {
+  if (CreationState.step === 3) { const i = OSUBS.indexOf(originSub()); if (i < 2) { if (originSubValid(OSUBS[i])) setOriginSub(OSUBS[i + 1]); return; } }
+  return _osNext.apply(this, arguments);
+};
+prevCreationStep = function () {
+  if (CreationState.step === 3) { const i = OSUBS.indexOf(originSub()); if (i > 0) { setOriginSub(OSUBS[i - 1]); return; } }
+  return _osPrev.apply(this, arguments);
+};
+updateCreationUI = function () { const prev = CreationState._lastStep; const r = _osUI.apply(this, arguments); if (CreationState.step === 3) { if (prev !== 3) CreationState.osub = prev === 4 ? 'pericias' : 'raca'; setOriginSub(originSub()); } CreationState._lastStep = CreationState.step; return r; };
+updateCreationNext = function () {
+  const r = _osBtn.apply(this, arguments);
+  if (CreationState.step === 3) { const s = originSub(); $('#creation-next').disabled = !originSubValid(s); $('#creation-prev').disabled = false; }
+  return r;
+};
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('.origin-tabs [data-osub]'); if (!b) return;
+  const want = b.dataset.osub, i = OSUBS.indexOf(want);
+  if (OSUBS.slice(0, i).every(originSubValid)) setOriginSub(want);
+});
+
+// ---- Ficha: traços da raça na aba Poderes ----
+const _rtRender = renderAll;
+renderAll = function () {
+  const r = _rtRender.apply(this, arguments);
+  try {
+    const ch = activeChar(); const list = document.getElementById('abilities-list'); if (!ch || !list) return r;
+    const sec = list.closest('.section'); let box = document.getElementById('race-traits'); 
+    const tr = (RACE_TRAITS[ch.ancestry] || []).filter(t => t.k !== 'sopro');
+    const sub = ANCESTRIES.flatMap(a => a.subraces || []).find(s => s.id === ch.subrace);
+    if (!box) { box = document.createElement('div'); box.id = 'race-traits'; box.className = 'section'; sec?.after(box); }
+    box.dataset.st = 'poderes';
+    const anc = ANCESTRIES.find(a => a.id === ch.ancestry);
+    box.innerHTML = tr.length || sub ? `<h3 class="section-title">Traços de ${anc?.name || 'raça'}</h3><ul class="item-list">${tr.map(t => `<li class="item-row"><div class="item-icon">${raceTraitIcon(ch.ancestry, t)}</div><div class="item-info"><div class="item-name">${t.n} <span class="ab-cost">passiva</span></div><div class="item-detail">${t.d}</div></div></li>`).join('')}${sub && SUBRACE_POWERS[sub.id] ? `<li class="item-row"><div class="item-icon">${subIcon(sub.id) || (SD('em-' + ch.ancestry) ? pimg('em-' + ch.ancestry, 'rt-ic') : '')}</div><div class="item-info"><div class="item-name">${SUBRACE_POWERS[sub.id].n} <span class="ab-cost">${sub.name}</span></div><div class="item-detail">${SUBRACE_POWERS[sub.id].d}</div></div></li>` : ''}</ul>` : '';
+    if (typeof sheetTabsApply === 'function') sheetTabsApply();
+  } catch (e) { console.warn(e); }
+  return r;
+};
+
+// ===== Habilidades únicas das variações de raça =====
+const SUBRACE_POWERS = {
+  'humano-padrao': { k: 'folego', n: 'Teimosia Humana', d: 'Uma vez por combate, um golpe que o derrubaria o deixa de pé com 1 PV.' },
+  'humano-variante': { k: 'robusto', n: 'Robusto', d: '+2 PV máximos por nível e uma perícia extra.' },
+  'alto-elfo': { k: 'mente', n: 'Mente Arcana', d: '+1 para acertar ataques mágicos (fogo, gelo, raio, luz, sombras).' },
+  'elfo-da-floresta': { k: 'mata', n: 'Passos da Mata', d: '+1 casa de movimento em todo turno.' },
+  'drow': { k: 'luzfeerica', n: 'Luz Feérica', d: 'No início de cada combate, marca os inimigos com luz: o primeiro ataque do drow tem vantagem.' },
+  'anao-da-colina': { k: 'colina', n: 'Tenacidade da Colina', d: '+1 PV máximo por nível.' },
+  'anao-da-montanha': { k: 'montanha', n: 'Couraça da Montanha', d: 'Usa armaduras leves e médias mesmo sem treino da classe.' },
+  'pes-leve': { k: 'peleve', n: 'Sumir na Multidão', d: 'Começa cada combate escondido: inimigos o atacam com desvantagem até ele agir.' },
+  'robusto': { k: 'robhalf', n: 'Estômago de Ferro', d: 'Resistência a veneno.' },
+  'tiefling-padrao': { k: 'repreensao', n: 'Repreensão Infernal', d: 'Uma vez por combate, quem o ferir corpo a corpo leva 2d6 de fogo de volta.' },
+  'tiefling-zariel': { k: 'zariel', n: 'Fúria de Zariel', d: 'O primeiro golpe que acerta em cada combate causa +1d6 de fogo.' },
+};
+Object.assign(RACE_LORE, {});
+const SUBRACE_LORE = {
+  'humano-padrao': 'Os filhos das cidades: cresceram em ruas cheias, aprendendo um pouco de tudo e se recusando a cair antes da hora.',
+  'humano-variante': 'Os de fronteira: famílias que trocaram a cidade pela lavra e pela guerra, mais fortes de corpo e com um ofício a mais.',
+  'alto-elfo': 'Linhagem das torres de cristal que hoje são a Torre dos Magos. Estudam magia desde o berço e veem os feitiços como uma língua materna.',
+  'elfo-da-floresta': 'Os que ficaram nas Matas Sussurrantes quando os outros se recolheram. Correm entre as árvores como o vento entre as folhas.',
+  'drow': 'Elfos que desceram às cavernas na Guerra das Cinzas e só voltaram séculos depois, de pele cinzenta e olhos que brilham na escuridão.',
+  'anao-da-colina': 'Clãs que deixaram as montanhas para cultivar os vales. Comem bem, bebem melhor e resistem a tudo.',
+  'anao-da-montanha': 'Os que nunca saíram das minas e forjaram armaduras para cada filho. Lutam encouraçados desde criança.',
+  'pes-leve': 'Viajantes de carroça que aprenderam a desaparecer na multidão antes de a guarda chegar.',
+  'robusto': 'Halflings dos pântanos, criados com ervas amargas e cogumelos que matariam um humano.',
+  'tiefling-padrao': 'Herdeiros do pacto comum: o inferno lhes deu chifres e um ressentimento que queima quem os fere.',
+  'tiefling-zariel': 'Descendentes de um general infernal, Zariel. O sangue de guerreiro fala mais alto que o dos estudiosos.',
+};
+// texto das variações: história + poder
+Object.keys(SUBRACE_POWERS).forEach(id => { const p = SUBRACE_POWERS[id]; SUBRACE_INFO[id] = `${SUBRACE_INFO[id] || ''} <em>${SUBRACE_LORE[id] || ''}</em> <b>${p.n}:</b> ${p.d}`; });
+const subIcon = (id) => { const p = SUBRACE_POWERS[id]; return p && SD('rt-' + p.k) ? pimg('rt-' + p.k, 'rt-ic') : ''; };
+const hasSub = (e, id) => charOf(e)?.subrace === id;
+// mecânicas
+{
+  const _sbStart = startCombat;
+  startCombat = function () {
+    const r = _sbStart.apply(this, arguments); const c = getCombat();
+    c?.entities.filter(e => e.team === 'party').forEach(e => {
+      if (hasSub(e, 'drow')) e.cond.momentum = 1;
+      if (hasSub(e, 'pes-leve')) e.cond.hidden = 1;
+    });
+    return r;
+  };
+  const _sbBegin = beginTurn;
+  beginTurn = function () { const r = _sbBegin.apply(this, arguments); try { const c = getCombat(); const e = c && currentEntity(c); if (e && hasSub(e, 'elfo-da-floresta')) e.moveLeft = (e.moveLeft || 0) + 1; } catch (_) {} return r; };
+  const _sbAtk = attackRoll;
+  attackRoll = function (c, a, t, opts = {}) {
+    if (a && hasSub(a, 'alto-elfo') && opts.dtype && !['cortante', 'perfurante', 'contundente'].includes(opts.dtype)) opts = { ...opts, bonus: (opts.bonus || 0) + 1 };
+    const r = _sbAtk.call(this, c, a, t, opts);
+    if (r?.hit && a && hasSub(a, 'tiefling-zariel') && !a._zariel && t && !t.down) { a._zariel = true; const d = rollF('1d6').total; damageEntity(t, d); floatText(t, `-${d}`, '#d9541e'); addLogEntry(`<strong>Fúria de Zariel:</strong> +${d} de fogo.`, 'success', { cat: 'combat' }); }
+    return r;
+  };
+  const _sbDmg = damageEntity;
+  damageEntity = function (t, amt, ...rest) {
+    const c = getCombat();
+    if (c && t?.team === 'party' && amt >= t.hp && t.hp > 0 && hasSub(t, 'humano-padrao') && !t._teimosia) {
+      t._teimosia = true; const keep = t.hp - 1; addLogEntry(`<strong>Teimosia Humana:</strong> ${esc(t.name)} se recusa a cair.`, 'success', { cat: 'combat' }); floatText(t, 'de pé!', '#2f7a3a');
+      return _sbDmg.call(this, t, keep, ...rest);
+    }
+    const src = c && currentEntity(c);
+    const r = _sbDmg.call(this, t, amt, ...rest);
+    if (c && t?.team === 'party' && src?.team === 'enemies' && !src.down && amt > 0 && dist(src, t) <= 1 && hasSub(t, 'tiefling-padrao') && !t._repreensao && !t.down) {
+      t._repreensao = true; const d = rollF('2d6').total; _sbDmg.call(this, src, d); floatText(src, `-${d}`, '#d9541e'); fxPlay('fire', src);
+      addLogEntry(`<strong>Repreensão Infernal:</strong> ${esc(t.name)} devolve ${d} de fogo a ${esc(src.name)}.`, 'success', { cat: 'combat' });
+    }
+    return r;
+  };
+}
 // ============================================================
 // FIM DO ARQUIVO — VALLIS: A CHAMA NEGRA
 // ============================================================
