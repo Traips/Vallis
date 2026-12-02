@@ -4120,13 +4120,13 @@ function renderSkillPicker() {
   const cs = CreationState; if (!cs.playbook) { el.innerHTML = '<p class="scene-hint">Escolha uma classe primeiro.</p>'; return; }
   ensureSkillPicks(); const q = skillQuota();
   const chip = (s, on, dis, attr) => `<button type="button" class="skill-pick ${on ? 'selected' : ''}" ${dis ? 'disabled' : ''} ${attr}="${s}" aria-pressed="${on}">${s}</button>`;
-  el.innerHTML = `<p class="wiz-hint">Escolha <strong>${q.n}</strong> perícias da classe (${cs.skills.length}/${q.n}). O antecedente${q.racial.length ? ' e a raça' : ''} já dá: ${[...q.bgSk, ...q.racial].join(', ') || '—'}.</p>
-    <div class="skill-chips">${q.pool.map(s => chip(s, cs.skills.includes(s), !cs.skills.includes(s) && cs.skills.length >= q.n, 'data-skill')).join('')}</div>
+  el.innerHTML = `<p class="wiz-hint">Escolha <strong>${q.n}</strong> perícias da classe (${cs.skills.length}/${q.n}); tocar numa nova troca a mais antiga. O antecedente${q.racial.length ? ' e a raça' : ''} já dá: ${[...q.bgSk, ...q.racial].join(', ') || '—'}.</p>
+    <div class="skill-chips">${q.pool.map(s => chip(s, cs.skills.includes(s), false, 'data-skill')).join('')}</div>
     ${q.extra ? `<p class="wiz-hint" style="margin-top:.6rem">Humano Variante: <strong>uma perícia extra</strong> à sua escolha.</p><div class="skill-chips">${Object.keys(SKILL_ATTR_PT).filter(s => !q.bgSk.includes(s) && !q.racial.includes(s) && !cs.skills.includes(s)).map(s => chip(s, cs.extraSkill === s, false, 'data-xskill')).join('')}</div>` : ''}`;
 }
 function toggleSkillPick(s) {
   const cs = CreationState; const q = skillQuota();
-  if (cs.skills.includes(s)) cs.skills = cs.skills.filter(x => x !== s); else if (cs.skills.length < q.n) cs.skills.push(s);
+  if (cs.skills.includes(s)) cs.skills = cs.skills.filter(x => x !== s); else { if (cs.skills.length >= q.n) cs.skills.shift(); cs.skills.push(s); }
   renderSkillPicker(); updateCreationNext();
 }
 function stepIsValid(step) {
