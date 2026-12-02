@@ -17661,7 +17661,7 @@ const _lvOpenSettings = openSettings;
 openSettings = function () {
   _lvOpenSettings.apply(this, arguments);
   const ok = $('#cfg-ok'); if (!ok || $('#cfg-turn')) return;
-  ok.insertAdjacentHTML('beforebegin', `<div id="cfg-turn"><button type="button" class="btn" id="cfg-turn-test">Salvar e testar</button></div>`);
+  ok.insertAdjacentHTML('beforebegin', `<div id="cfg-turn"><h3 class="cfg-h">Conexão online - Testar servidor TURN</h3><button type="button" class="btn" id="cfg-turn-test">Salvar e testar</button></div>`);
   $('#cfg-turn-test').onclick = async () => {
     const bt = $('#cfg-turn-test'); _turnCache = null;
     bt.textContent = 'Testando…';
