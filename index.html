@@ -17661,23 +17661,13 @@ const _lvOpenSettings = openSettings;
 openSettings = function () {
   _lvOpenSettings.apply(this, arguments);
   const ok = $('#cfg-ok'); if (!ok || $('#cfg-turn')) return;
-  const c = turnCfg() || {};
-  ok.insertAdjacentHTML('beforebegin', `<div id="cfg-turn">
-    <h3 class="cfg-h">Conexão online</h3>
-    <p class="cfg-p">Se algum celular não consegue entrar na sala (dados móveis, Wi-Fi de empresa), use um servidor de retransmissão gratuito do Metered: crie a conta em metered.ca, abra <em>TURN Server</em> e copie o nome do app e a chave de API. Preencha no celular de cada jogador.</p>
-    <label class="cfg-p cfg-turn-l">Nome do app (o que vem antes de .metered.live)<input type="text" id="cfg-turn-app" value="${esc(c.app || '')}" autocomplete="off" spellcheck="false"></label>
-    <label class="cfg-p cfg-turn-l">Chave de API<input type="text" id="cfg-turn-key" value="${esc(c.key || '')}" autocomplete="off" spellcheck="false"></label>
-    <p class="cfg-p" id="cfg-turn-st">${turnCfg() ? 'Retransmissão configurada.' : 'Usando os servidores públicos padrão.'}</p>
-    <button type="button" class="btn" id="cfg-turn-test">Salvar e testar</button></div>`);
+  ok.insertAdjacentHTML('beforebegin', `<div id="cfg-turn"><button type="button" class="btn" id="cfg-turn-test">Salvar e testar</button></div>`);
   $('#cfg-turn-test').onclick = async () => {
-    const app = $('#cfg-turn-app').value.trim().replace(/^https?:\/\//, '').replace(/\.metered\.live.*$/, ''), key = $('#cfg-turn-key').value.trim();
-    const st = $('#cfg-turn-st');
-    _turnCache = null;
-    if (!app || !key) { localStorage.removeItem('vallis-turn'); st.textContent = 'Usando os servidores públicos padrão.'; return; }
-    localStorage.setItem('vallis-turn', JSON.stringify({ app, key }));
-    st.textContent = 'Testando…';
+    const bt = $('#cfg-turn-test'); _turnCache = null;
+    bt.textContent = 'Testando…';
     const ice = await turnIce();
-    st.textContent = ice.length > TURN_BASE.length ? `Funcionou: ${ice.length - TURN_BASE.length} servidores de retransmissão prontos.` : 'Não consegui usar essa chave. Confira o nome do app e a chave.';
+    bt.textContent = ice.length > TURN_BASE.length ? 'Conexão ok' : 'Sem retransmissão';
+    setTimeout(() => { bt.textContent = 'Salvar e testar'; }, 3000);
   };
 };
 // ============================================================
