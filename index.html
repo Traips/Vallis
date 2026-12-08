@@ -9764,7 +9764,7 @@ MONSTERS.bruxa.hp = 34;
 MONSTERS.varek = { name: 'Sargento Varek', hp: 30, ac: 15, atk: 5, dmg: '1d8+3', speed: 3, threat: 7, xp: 200, art: 'soldado', boss: true, desc: 'O traidor da guarda do Vale.' };
 MONSTERS.cavaleiro = { name: 'Cavaleiro da Chama', hp: 22, ac: 16, atk: 5, dmg: '1d10+2', speed: 3, threat: 6, xp: 110, art: 'cavaleiro', desc: 'Juramentado do culto, em armadura negra.' };
 if (typeof FIG_FOR_ART !== 'undefined') Object.assign(FIG_FOR_ART, { soldado: 'soldado', cavaleiro: 'cavaleiro' });
-XP_TABLE.push(4000, 5200, 6600);
+XP_TABLE.push(6600, 8400, 10600);   // níveis 9, 10, 11: sempre crescente (antes 4000,5200 fazia subir 3 níveis de uma vez)
 
 // ---------- A campanha principal: 5 atos, 15 passos ----------
 MAIN_QUEST.length = 0;
