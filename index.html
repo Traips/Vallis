@@ -18670,7 +18670,8 @@ const RACE_HEIGHT = { humano: 1, elfo: 1.02, 'meio-elfo': 1, tiefling: 1, dragon
 function figPoseOf(e) {
   const k = String(figKeyOf(e) || '');
   const p = SPRITE_POSE[k] || SPRITE_POSE[k.split('@')[0]];
-  return p ? 1 / ((1 - p[0]) * p[1]) : 1;
+  // curvado = mais baixo na tela: a altura de pé é a mesma, a postura só encolhe a figura
+  return p ? p[1] / (1 - p[0]) : 1;
 }
 figScaleOf = function (e) {
   if (e.charId) {
