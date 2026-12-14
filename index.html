@@ -17099,7 +17099,7 @@ openSettings = function () {
 
 // ---------- heróis de frente para os inimigos ----------
 // pinturas que já olham para a direita (o lado dos inimigos): não espelhar
-const NO_FLIP = new Set(['cavaleiro@dragonborn', 'mago@tiefling', 'mago@dragonborn', 'clerigo@tiefling', 'druida@elfo', 'druida@dragonborn', 'bard@tiefling']);
+const NO_FLIP = new Set(['cavaleiro@elfo', 'cavaleiro@anao', 'cavaleiro@halfling', 'cavaleiro@tiefling', 'mago@tiefling', 'mago@dragonborn', 'clerigo@elfo', 'clerigo@anao', 'clerigo@halfling', 'clerigo@dragonborn', 'druida@elfo', 'druida@anao', 'druida@dragonborn', 'bard@tiefling']);
 const _nfFigureSprite = figureSprite;
 figureSprite = function (e, size) {
   if (e && e.team === 'party' && NO_FLIP.has(figKeyOf(e))) return _nfFigureSprite({ ...e, team: 'party-sem-espelho' }, size);
@@ -20824,7 +20824,7 @@ closeModal = function (sel) {
 };
 
 // versões diferentes na mesma sala quebram as regras novas: o convidado é avisado para recarregar
-const UC_BUILD = '2026-12-14.1';
+const UC_BUILD = '2026-12-14.2';
 const _ucSnap3 = mpSnapshot;
 mpSnapshot = function () { const s = _ucSnap3.apply(this, arguments); if (s && typeof s === 'object') s.build = UC_BUILD; return s; };
 const _ucApply3 = mpApply;
