@@ -9838,9 +9838,9 @@ Object.assign(STORY, {
   rumores: { cap: 'Capítulo I', title: 'Os Rumores do Grifo', art: 'taverna', text: 'Entre goles e praguejos, três histórias se repetem: a caravana do velho <strong>Elric</strong> sumiu na Floresta dos Sussurros; tambores soam à noite nas Montanhas de Ferro; e há encapuzados bebendo sem tocar no copo.<br><br>"Se querem trabalho honesto", diz Borin, "o <strong>Capitão Doran</strong>, no Portão, paga bem por quem traga notícias da caravana."' },
   tambores: { cap: 'Capítulo II', title: 'As Espadas da Caravana', art: 'portao', text: 'Doran espalha sobre a mesa as espadas tiradas das carroças. Lâminas novas, de bom aço — muito melhores do que qualquer goblin poderia comprar. "Alguém do Vale arma as tribos de Gruk", diz ele. "E paga em ouro."<br><br>Os tambores nas <strong>Montanhas de Ferro</strong> soam mais alto a cada noite. Prepare-se e marche para lá.' },
   medalhao: { cap: 'Capítulo III', title: 'A Chama Negra', art: 'templo', text: 'Maela vira o medalhão na luz das velas e empalidece. "O Culto da Chama Negra. Querem libertar <strong>Kharzul, o Rubro</strong>, o dragão que nossos avós selaram sob o vulcão. O selo vive de três <strong>Pedras-Sol</strong>; se o culto as juntar no altar das Ruínas, o selo cai."<br><br>"Mas há algo pior: este bronze foi cunhado aqui, no Vale. Há um <strong>traidor entre nós</strong>. Ouça Borin, Thora e Doran — cada um viu um pedaço da verdade."' },
-  aldric: { cap: 'Capítulo III', title: 'O Sábio da Torre', art: 'portal', text: 'O golem desaba e, das sombras da escada, surge um velho de barbas brancas e olhos claros: <strong>Mestre Aldric</strong>, preso por semanas no topo da própria torre. "O culto envenenou as runas do meu guardião", diz.<br><br>Ele lê o medalhão como quem lê uma carta: "Duas Pedras-Sol já estão perdidas. Uma no <strong>Templo Afundado do Pântano Negro</strong>, nas mãos da Bruxa; outra no ventre do <strong>Physeter</strong>, que afundou a nau que a levava ao <strong>Porto Livre</strong>. Encontrem-nas antes do culto."' },
+  aldric: { cap: 'Capítulo III', title: 'O Sábio da Torre', art: 'portal', text: 'O golem desaba e, entre as correntes que o prendiam ao alto da torre, ergue-se um velho de barbas brancas e olhos claros: <strong>Mestre Aldric</strong>, preso por semanas no topo da própria torre. "O culto envenenou as runas do meu guardião", diz.<br><br>Ele pede que descrevam o medalhão e lê a marca de memória, como quem lê uma carta: "Duas Pedras-Sol já estão perdidas. Uma no <strong>Templo Afundado do Pântano Negro</strong>, nas mãos da Bruxa; outra no ventre do <strong>Physeter</strong>, que afundou a nau que a levava ao <strong>Porto Livre</strong>. Encontrem-nas antes do culto."' },
   pedras: { cap: 'Capítulo IV', title: 'Duas Pedras, Uma Fumaça', art: 'mar', text: 'As duas Pedras-Sol pulsam na sacola como corações quentes. Mas, na estrada de volta, viajantes passam correndo na direção contrária. Ao longe, sobre o Vale dos Ventos, sobe uma <strong>coluna de fumaça negra</strong>.<br><br>O culto sabia que vocês voltariam. Corram para a <strong>Praça</strong> do Vale!' },
-  ritual: { cap: 'Capítulo V', title: 'O Selo Rompido', art: 'altar', text: 'O altar racha ao meio. Mesmo com o ritual interrompido, o pouco que se completou bastou: a terra treme e, ao norte, o vulcão cospe fogo e cinza. <strong>Kharzul despertou.</strong><br><br>Sozinhos, vocês não bastam. Reúnam quem lhes deve algo — Thora, Doran, Aldric, Isolde, Elric, até mesmo goblins — e digam à <strong>Irmã Maela</strong> quando estiverem prontos para marchar.' },
+  ritual: { cap: 'Capítulo V', title: 'O Selo Rompido', art: 'altar', text: 'O altar racha ao meio. Mesmo com o ritual interrompido, o pouco que se completou bastou: a terra treme e, ao norte, o vulcão cospe fogo e cinza. <strong>Kharzul despertou.</strong><br><br>Sozinhos, vocês não bastam. Reúnam quem ainda lhes deve algo — Thora, Doran, Isolde, quem mais restar, até mesmo goblins — e digam à <strong>Irmã Maela</strong> quando estiverem prontos para marchar.' },
   marcha: { cap: 'Capítulo V', title: 'A Hoste do Vale', art: 'vulcao', text: 'Os sinos do templo tocam como em dia de festa, mas ninguém sorri. Pela estrada do norte segue a hoste que vocês reuniram, com estandartes, carroças e preces.<br><br>Diante dela, o céu é vermelho. No <strong>Covil do Dragão</strong>, Kharzul espera sobre o ouro derretido.' },
 });
 const StoryArtFallback = { portao: 'vale' };
@@ -9853,7 +9853,7 @@ const SAGA_SCENES = {
         ok: { t: 'Elric abre os olhos e agradece chorando. Vocês o carregam até a estrada.', set: ['caravana', 'elric'], rep: ['vale', 2], decision: 'Salvou Elric, o carroceiro, e devolveu a carga ao Vale.', fx: { xp: 40 } },
         fail: { t: 'Elric sobrevive, mas a febre o derruba. Ele só voltará a trabalhar daqui a muito tempo.', set: ['caravana', 'elric-ferido'], rep: ['vale', 1], decision: 'Salvou Elric, ainda que muito ferido.', fx: { xp: 25 } } },
       { label: 'Abrir o cofre e ficar com as moedas', desc: 'Ninguém precisa saber. Mortos não reclamam.',
-        res: { t: 'Oitenta moedas de ouro. Elric, que ninguém ouviu gemer no casulo, morre ali mesmo. A notícia, de algum jeito, chega ao Vale.', set: ['caravana', 'saque'], rep: ['vale', -2], decision: 'Saqueou a caravana e deixou Elric para trás.', fx: { gold: 80, xp: 20 } } },
+        res: { t: 'Oitenta moedas de ouro. Elric, ainda respirando no casulo, não resiste sem ajuda: vocês não ficam para ver. A notícia, de algum jeito, chega ao Vale.', set: ['caravana', 'saque'], rep: ['vale', -2], decision: 'Saqueou a caravana e deixou Elric para trás.', fx: { gold: 80, xp: 20 } } },
     ] },
   gruk: { cap: 'Capítulo II', title: 'O Xamã de Joelhos', art: 'mina', text: 'Gruk cai de joelhos sobre o tambor rachado, o crânio de lobo torto na cabeça. "Humanos... Gruk não queria guerra. Homem de capuz deu espadas, deu ouro, deu medalhão." Os goblins sobreviventes observam de longe, tremendo.',
     choices: [
@@ -10264,7 +10264,7 @@ Object.assign(maela.dialogue, {
   m0: { get text() {
       if (flag('kharzul')) return 'Escrevi seus nomes no grande livro, ao lado dos heróis de outrora. A tinta ainda está fresca. Que a Mãe dos Grãos os guarde, sempre.';
       if (flag('templo-queimado') && !flag('templo-reconstruido')) return '(Ela tem as mãos enfaixadas.) As paredes queimaram; a fé, não. Mas ouvi dizer que o portão foi aberto por dentro... e que alguém sabia que Varek era traidor e se calou.';
-      if (currentQuest().id === 'q10') return `O dragão acordou. ${saga().allies.length ? `Já marcham com vocês: ${saga().allies.map(a => ALLY_INFO[a].name).join(', ')}.` : 'Ainda não há quem marche com vocês.'} Procurem quem lhes deve algo — Thora, Doran, Aldric, Isolde, Elric... Quando estiverem prontos, digam, e os sinos tocarão.`;
+      if (currentQuest().id === 'q10') return `O dragão acordou. ${saga().allies.length ? `Já marcham com vocês: ${saga().allies.map(a => ALLY_INFO[a].name).join(', ')}.` : 'Ainda não há quem marche com vocês.'} Procurem quem lhes deve algo — ${['Thora', 'Doran', 'Aldric', 'Isolde', 'Elric'].filter(n => !(n === 'Aldric' && hasAlly('aldric')) && !(n === 'Elric' && !flag('elric'))).join(', ')}... Quando estiverem prontos, digam, e os sinos tocarão.`;
       if (currentQuest().id === 'q5') return `Ouçam Borin, Thora e Doran. Cada um viu um pedaço do traidor. (${pistas()}/3 pistas.)`;
       if (currentQuest().id === 'q6') return 'Mestre Aldric, na Torre dos Magos, lê metais como eu leio preces. Só ele dirá para onde foram as Pedras-Sol.';
       if (currentQuest().id === 'q7') return 'Duas pedras perdidas: uma no Pântano, outra no mar. Que Chauntea guie os seus passos — e as suas espadas.';
@@ -10291,7 +10291,7 @@ Object.assign(doran.dialogue, {
   'd-pago': { text: '(Doran conta as moedas com cara feia.) Mercenários. Está bem. Trinta agora; e que valham cada uma.', set: 'contrato', gold: 30, fx: { xp: 10 }, decision: 'Cobrou adiantado do Capitão Doran.', options: [O('sair', 'Negócio fechado.', 'exit')] },
   'd-nao-pago': { text: 'Paga-se na volta, se voltarem. É pegar ou largar.', set: 'contrato', options: [O('sair', 'Pegamos.', 'exit')] },
   'd-relato': { get text() {
-      if (flag('saque')) return '(Doran olha para as bolsas pesadas de vocês e depois para a lista de mortos.) Nenhum sobrevivente, então. Nem Elric. (Silêncio.) Encontraram as espadas nas carroças? Lâminas novas. Alguém do Vale está armando os goblins de Gruk.';
+      if (flag('saque')) return '(Doran olha para as bolsas pesadas de vocês e depois para a lista de mortos.) Elric não saiu daquela estrada, então. (Silêncio.) Encontraram as espadas nas carroças? Lâminas novas. Alguém do Vale está armando os goblins de Gruk.';
       return 'Elric está na enfermaria do templo, e me contou tudo: as carroças levavam espadas novas, pagas por um homem encapuzado, "para as Montanhas". Alguém do Vale está armando os goblins de Gruk. Tomem, o que foi prometido.';
     }, get fx() { return flag('saque') ? { xp: 30 } : { xp: 40, goldAll: 15 }; }, set: 'relato', options: [O('sair', 'Iremos às Montanhas de Ferro.', 'exit')], onEnter: () => setTimeout(() => showStory('tambores'), 400) },
   'd-pista': { text: '(Ele abre o livro das rondas.) As noites em que Borin viu o encapuzado... A muralha leste estava sob o comando de um só homem. Todas elas. O Sargento Varek. Meu melhor homem. (Ele fecha o livro devagar.)', fx: { xp: 25 }, set: 'pista:doran', options: [O('sair', 'Sinto muito, Capitão.', 'exit')] },
@@ -10404,7 +10404,7 @@ function showEpilogue() {
   const lines = [];
   lines.push('Kharzul, o Rubro, jaz sobre o próprio tesouro. As cinzas param de cair, e os sinos do Vale tocam por três dias.');
   lines.push(flag('elric') ? 'Elric, o carroceiro, refez a estrada do sul; suas carroças levam o nome de vocês pintado nas lonas.' : flag('saque') ? 'Ninguém fala da caravana de Elric. Mas, nas noites frias, os velhos lembram que alguém abriu os cofres antes de chamar ajuda.' : 'A caravana perdida virou canção de taverna.');
-  lines.push(flag('gruk-poupado') ? 'Nas galerias altas das Montanhas de Ferro, uma tribo goblin cultiva cogumelos e jura que um dia já foi temida.' : flag('gruk-morto') ? 'O tambor de Gruk está pendurado na parede do Grifo Cansado, como troféu.' : 'Gruk nunca mais foi visto.');
+  lines.push(flag('gruk-poupado') ? 'Nas galerias altas das Montanhas de Ferro, uma tribo goblin cultiva cogumelos e jura que um dia já foi temida.' : flag('gruk-morto') ? 'O tambor de Gruk está pendurado na parede do Grifo Cansado, como troféu.' : (flag('gruk-fugiu') ? 'Gruk fugiu, e as Montanhas de Ferro dizem que ele ainda rumina o rancor.' : 'Gruk nunca mais foi visto.'));
   lines.push(flag('varek-preso') ? 'Varek morreu velho numa cela, sem nunca dizer quem pagava o culto.' : flag('varek-morto') ? 'A cicatriz de Varek ficou na pedra da muralha leste, onde ele caiu.' : flag('chantagem') ? 'Varek fugiu para o sul com o resto do ouro do culto. Seu nome ainda é cuspido no Vale — e o de vocês, sussurrado ao lado dele.' : 'Varek desapareceu sem deixar rastro.');
   lines.push(flag('templo-queimado') ? (flag('templo-reconstruido') ? 'O Templo de Chauntea foi reerguido com o ouro de vocês; os vitrais novos mostram um dragão caindo.' : 'O Templo de Chauntea segue em ruínas, e Maela reza a céu aberto.') : 'No Templo de Chauntea, a Irmã Maela escreve seus nomes no grande livro, ao lado dos heróis de outrora.');
   lines.push(flag('caius-redimido') ? 'Caius foi enterrado no jardim do templo. Maela deixou-lhe um ramo de trigo.' : '');
@@ -19882,7 +19882,7 @@ EXP['torre-magos'] = {
         exits: [{ to: 'portal', desc: 'Um portal de luz roxa no topo da escada.' }] },
       observatorio: { id: 'observatorio', title: 'Observatório', scene: 'biblioteca', desc: 'Telescópios de cobre apontam para as estrelas. No centro, um mapa de runas do próprio guardião, pintado com tinta roxa.', after: 'O mapa foi guardado. O caminho para o portal é curto.',
         choices: [
-          C('estudar', 'Estudar o mapa de estrelas', 'História', 12, 'Cada estrela tem um nome antigo.', T('O mapa mostra que a runa de Aldric fica no ombro esquerdo do guardião.', { xp: 30 }), T('Só algumas estrelas fazem sentido, mas bastam.', { xp: 15 }), T('As estrelas se apagam por um momento e a sala escurece.', { time: 1 })),
+          C('estudar', 'Estudar o mapa de estrelas', 'História', 12, 'Cada estrela tem um nome antigo.', T('O mapa mostra que a runa de Aldric fica nas costas do guardião, sob a placa de bronze.', { xp: 30 }), T('Só algumas estrelas fazem sentido, mas bastam.', { xp: 15 }), T('As estrelas se apagam por um momento e a sala escurece.', { time: 1 })),
           C('ajustar', 'Ajustar o telescópio para ver o topo', 'Percepção', 11, 'Uma lente quebrada.', T('O telescópio mostra o guardião parado, com as runas roxas acesas.', { xp: 25 }), T('A imagem treme, mas dá para ver a porta do topo.', { xp: 10 }), T('A lente explode e um caco corta sua mão.', { dmg: '1d4' })),
         ],
         exits: [{ to: 'portal', desc: 'Uma escada curta até o topo.' }] },
@@ -20828,7 +20828,7 @@ closeModal = function (sel) {
 };
 
 // versões diferentes na mesma sala quebram as regras novas: o convidado é avisado para recarregar
-const UC_BUILD = '2026-12-15.7';
+const UC_BUILD = '2026-12-15.8';
 const _ucSnap3 = mpSnapshot;
 mpSnapshot = function () { const s = _ucSnap3.apply(this, arguments); if (s && typeof s === 'object') s.build = UC_BUILD; return s; };
 const _ucApply3 = mpApply;
@@ -21358,7 +21358,7 @@ const l1 = {
     } });
   }
   STORY.medalhao.text = l1.rep(STORY.medalhao.text, 'Maela vira o medalhão na luz das velas e empalidece.',
-    'Maela não pega o medalhão. Olha para ele como quem olha uma carta de um parente morto, e empalidece. “Eu já vi esta marca. Não assim, escura. Num altar de pedra, gravada em branco.”');
+    'Maela fica com o medalhão. Olha para ele como quem olha uma carta de um parente morto, e empalidece. “Eu já vi esta marca. Não assim, escura. Num altar de pedra, gravada em branco.”');
 
   // Doran
   const dm = NPC_MEMORY['capitao-guarda'];
