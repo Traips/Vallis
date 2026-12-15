@@ -3855,7 +3855,7 @@ const SITUATIONS = {
       choices: [
         DLG('borin', 'posadeiro-grifo', 'Falar com Borin', 'O taverneiro sabe de tudo que acontece no Vale.'),
         C('rodada', 'Pagar uma rodada e ouvir', 'Persuasão', 11, 'Custa 2 PO. Bebida solta línguas.',
-          T('Os mercenários falam das Montanhas de Ferro: um xamã goblin une as tribos e caravanas somem.', { xp: 20 }),
+          (() => { const r = T('Os mercenários falam das Montanhas de Ferro: um xamã goblin une as tribos e caravanas somem.', { xp: 20 }); Object.defineProperty(r, 't', { get: () => (flag('gruk-poupado') ? 'Os mercenários falam das Montanhas de Ferro: depois do trato com Gruk, as caravanas voltaram a passar, mas ninguém confia na calma.' : 'Os mercenários falam das Montanhas de Ferro: um xamã goblin une as tribos e caravanas somem.'), enumerable: true }); return r; })(),
           T('Muito exagero, mas uma história se repete: tambores nas Montanhas de Ferro.', { xp: 10 }),
           T('A rodada some entre goles e gargalhadas. Mesmo assim, alguém resmunga sobre goblins.', {}), { cost: 2 }),
         C('dados', 'Jogar dados com os mercenários', 'Prestidigitação', 12, 'Aposta de 5 PO.',
@@ -6166,7 +6166,7 @@ function selectDialogueOption(optionId) {
         const ok = isGood(res.outcome);
         addLogEntry(`<span class="outcome-tag ${res.outcome}">${OUTCOME_LABEL[res.outcome]}</span><strong>${esc(char.name)}</strong> (${opt.skill}) <span class="dice-roll">d20 ${res.face} → ${res.total} contra ${res.dc}</span>: “${opt.text}”`, OUTCOME_LOGTYPE[res.outcome], { cat: 'dialogue' });
         if (res.outcome === 'critico') grantXP(char, 10);
-        goToNode(npc, ok ? opt.next : (opt.failNext || 'start'), { outcome: res.outcome, text: ok ? 'O teste deu certo.' : 'O teste falhou.' });
+        goToNode(npc, ok ? opt.next : (opt.failNext || 'start'), { outcome: res.outcome, text: ok ? 'O teste deu certo.' : (res.outcome === 'desastre' ? 'Saiu pior do que você esperava.' : 'O teste falhou.') });
       },
     });
     return;
@@ -9805,7 +9805,7 @@ MAIN_QUEST.push(
   { id: 'q1c', act: 1, cap: 'I', title: 'A Caravana Perdida', obj: 'Encontre a caravana de Elric na Floresta dos Sussurros.', where: { region: 'floresta-sussurros' }, done: () => flag('caravana') },
   { id: 'q1d', act: 1, cap: 'I', title: 'A Caravana Perdida', obj: 'Volte ao Vale e conte ao Capitão Doran o que encontrou.', where: { region: 'vale-ventos', loc: 'portao' }, done: () => flag('relato') },
   { id: 'q2', act: 2, cap: 'II', title: 'Os Tambores da Montanha', obj: 'Viaje às Montanhas de Ferro.', where: { region: 'montanhas-ferro' }, done: () => flag('chegou:montanhas-ferro') || flag('boss:montanhas-ferro') },
-  { id: 'q3', act: 2, cap: 'II', title: 'Os Tambores da Montanha', obj: 'Atravesse a passagem e derrote Gruk, o xamã goblin.', where: { region: 'montanhas-ferro' }, done: () => flag('gruk') },
+  { id: 'q3', act: 2, cap: 'II', title: 'Os Tambores da Montanha', get obj() { return flag('gruk-poupado') ? 'Atravesse a passagem e termine o que começou com Gruk, o xamã goblin.' : 'Atravesse a passagem e derrote Gruk, o xamã goblin.'; }, where: { region: 'montanhas-ferro' }, done: () => flag('gruk') },
   { id: 'q4', act: 2, cap: 'II', title: 'Os Tambores da Montanha', obj: 'Leve o medalhão da chama negra à Irmã Maela, no Templo.', where: { region: 'vale-ventos', loc: 'templo' }, done: () => flag('medalhao') },
   { id: 'q5', act: 3, cap: 'III', title: 'O Traidor do Vale', get obj() { const n = ['borin', 'thora', 'doran'].filter(k => flag('pista:' + k)).length; return `Descubra o espião do culto: ouça Borin, Thora e o Capitão Doran (pistas ${n}/3).`; }, where: { region: 'vale-ventos' }, done: () => flag('traidor') },
   { id: 'q6', act: 3, cap: 'III', title: 'O Sábio da Torre', obj: 'Procure Mestre Aldric na Torre dos Magos: só ele lê a magia do medalhão.', where: { region: 'torre-magos' }, done: () => flag('boss:torre-magos') },
@@ -20825,7 +20825,7 @@ closeModal = function (sel) {
 };
 
 // versões diferentes na mesma sala quebram as regras novas: o convidado é avisado para recarregar
-const UC_BUILD = '2026-12-15.5';
+const UC_BUILD = '2026-12-15.6';
 const _ucSnap3 = mpSnapshot;
 mpSnapshot = function () { const s = _ucSnap3.apply(this, arguments); if (s && typeof s === 'object') s.build = UC_BUILD; return s; };
 const _ucApply3 = mpApply;
