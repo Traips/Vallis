@@ -3377,7 +3377,6 @@ const EQUIPMENT_PACKAGES = {
       { name: 'Espada Longa', type: 'weapon', damage: '1d8/1d10', props: ['Versátil'], qty: 1 },
       { name: 'Componente Arcano (Bastão)', type: 'focus', qty: 1 },
       { name: 'Grimório', type: 'book', spells: 6, qty: 1 },
-      { name: 'Armadura de Couro', type: 'armor', ac: 11, props: ['+Dex'], qty: 1 },
       { name: 'Kit de Erudito', type: 'kit', qty: 1 }
     ]
   },
@@ -4807,8 +4806,9 @@ function removeOne(char, item) {
 function useItem(char, itemId, { silent = false } = {}) {
   const item = char.inventory.find(i => i.id === itemId);
   if (!item || !isUsableItem(item)) return -1;
-  State._pushHistory();
   const heal = (item.effect || '').match(/(\d+d\d+(?:[+-]\d+)?)\s*HP/i);
+  if (heal ? char.hp.current >= char.hp.max : (char.mana.max <= 0 || char.mana.current >= char.mana.max)) { if (!silent) showToast(heal ? 'Seus PV já estão cheios.' : 'Sem PM para recuperar.', 'info', 1800); return -1; }
+  State._pushHistory();
   let amount;
   if (heal) {
     const r = rollDice(heal[1]); const before = char.hp.current;
@@ -5068,7 +5068,7 @@ function isProficient(char, skill) {
 function checkBonus(char, skill) {
   const attr = SKILL_ATTR_PT[skill] || 'str';
   const attrMod = mod(char.attributes[attr]);
-  const prof = isProficient(char, skill) ? char.proficiencyBonus : 0;
+  const prof = isProficient(char, skill) ? char.proficiencyBonus : ((char.playbook === 'bard' || char.playbook === 'bardo') ? Math.floor(char.proficiencyBonus / 2) : 0); // Pau para Toda Obra
   const luck = luckBonus(char);
   const pen = (armorPenalty(char) && (attr === 'str' || attr === 'dex')) ? -4 : 0;
   return { attr, attrMod, prof, luck, total: attrMod + prof + luck + pen };
@@ -6299,6 +6299,7 @@ function beginTurn() {
   while (currentEntity(c)?.down && guard++ < c.order.length) {
     const d = currentEntity(c);
     if (d.team === 'party' && !d.dead) deathSave(c, d);
+    if (!d.down) break; // 20 natural: levanta-se e age neste mesmo turno
     advanceTurnIndex(c);
   }
   const ent = currentEntity(c);
@@ -6390,7 +6391,7 @@ function healEntity(target, amount) {
 }
 
 /** Ataque d20 contra CA, com vantagem/desvantagem, bênção, inspiração e dados extras. */
-function attackRoll(c, attacker, target, { bonus, dice, dmgBonus = 0, label, extra = [], ranged = false }) {
+function attackRoll(c, attacker, target, { bonus, dice, dmgBonus = 0, label, extra = [], ranged = false, dtype = null }) {
   const adv = cond(target, 'restrained') || cond(target, 'asleep') || cond(attacker, 'hidden');
   const dis = cond(target, 'dodging') || cond(target, 'hidden') || cond(attacker, 'mocked');
   const r1 = rollDie(20), r2 = (adv || dis) ? rollDie(20) : null;
@@ -6415,6 +6416,7 @@ function attackRoll(c, attacker, target, { bonus, dice, dmgBonus = 0, label, ext
     dmg = parts.reduce((s, p) => s + p.total, 0) + dmgBonus;
     if (attacker.team === 'enemies') dmg = Math.round(dmg * diff().dmg);
     dmg = Math.max(1, dmg);
+    if (dtype && enemyResists(target, dtype)) { dmg = Math.max(1, Math.floor(dmg / 2)); }
     text += ` — ${crit ? '<strong>CRÍTICO!</strong> ' : 'acerta! '}<span class="highlight">${dmg} de dano</span> (${parts.map(fmtDice).join(' + ')}${dmgBonus ? ' ' + signed(dmgBonus) : ''})`;
     damageEntity(target, dmg);
   } else {
@@ -6614,7 +6616,7 @@ function actPotion() {
   const p = char.inventory.find(i => i.name === 'Poção de Cura');
   if (!p) { showToast('Sem poções. Compre no Mercado (20 ouro).', 'warning'); return; }
   // Cura um aliado caído adjacente, se houver; senão, a si mesmo
-  const fallen = c.entities.find(e => e.team === 'party' && e.down && dist(e, me) <= 1);
+  const fallen = c.entities.find(e => e.team === 'party' && e.down && !e.dead && dist(e, me) <= 1);
   const target = fallen || me;
   State._pushHistory();
   const r = rollF('2d4+2');
@@ -6679,7 +6681,7 @@ function abilityState(char, me, id) {
   return { ok: true };
 }
 function freeAbilities(char, me) { return charAbilityIds(char).filter(id => ABILITIES[id]?.free && abilityState(char, me, id).ok && !(ABILITIES[id].kind === 'heal' && !woundedAlly(getCombat()))); }
-const woundedAlly = (c) => c.entities.filter(e => e.team === 'party' && e.hp < e.maxHp).sort((a, b) => (a.hp / a.maxHp) - (b.hp / b.maxHp))[0] || null;
+const woundedAlly = (c) => c.entities.filter(e => e.team === 'party' && !e.dead && e.hp < e.maxHp).sort((a, b) => (a.hp / a.maxHp) - (b.hp / b.maxHp))[0] || null;
 function spellDC(char, a) { return 8 + char.proficiencyBonus + mod(char.attributes[a.attr || 'wis']); }
 
 function useAbility(id, target) {
@@ -6724,7 +6726,7 @@ function useAbility(id, target) {
       }
       const dice = scaleDice(a.dice, char.level);
       const focus = char.inventory.some(i => i.type === 'focus' && i.magic) ? 1 : 0;
-      const res = attackRoll(c, me, target, { bonus: castMod + char.proficiencyBonus - (armorPenalty(char) ? 4 : 0), dice, dmgBonus: focus + Math.max(0, castMod), label: a.name, ranged: true });
+      const res = attackRoll(c, me, target, { bonus: castMod + char.proficiencyBonus - (armorPenalty(char) ? 4 : 0), dice, dmgBonus: focus + Math.max(0, castMod), label: a.name, ranged: true, dtype: id === 'raio-fogo' ? 'fogo' : null });
       if (a.debuff && res.hit && !target.down) { target.cond.mocked = 1; c.lastRoll.text += ' — o alvo fica abalado (desvantagem no próximo ataque).'; }
       spend(); afterPlayerAction(); return;
     }
@@ -7134,6 +7136,7 @@ function resumeCombatIfNeeded() {
 function undoLast() {
   clearTimeout(combatTimer);
   if (!State._undo()) { showToast('Nada para desfazer.', 'info', 1800); return; }
+  if (!State.party.length) { State._redo(); showToast('Nada para desfazer.', 'info', 1800); return; }
   rebuildLogDOM(); renderAll(); resumeCombatIfNeeded();
   showToast('Ação desfeita', 'info', 1800); scheduleSave();
 }
@@ -9987,7 +9990,7 @@ questEvent = function (evt, data) {
     setFlag('boss:' + data);
     const scene = { 'floresta-sussurros': 'caravana', 'montanhas-ferro': 'gruk', 'pantano-negro': 'bruxa', 'cidade-porto': 'naufragio', 'ruinas-sol': 'caius' }[data];
     if (data === 'torre-magos') { setFlag('aldric'); addAlly('aldric'); sagaCheck(); showStory('aldric'); return; }
-    if (data === 'covil-dragao') { setFlag('kharzul'); sagaCheck(); showEpilogue(); return; }
+    if (data === 'covil-dragao') { setFlag('kharzul'); { const iF = MAIN_QUEST.findIndex(q => q.id === 'fim'); if (iF >= 0 && (State.campaign.quest | 0) < iF) State.campaign.quest = iF; } sagaCheck(); showEpilogue(); return; }
     if (scene && !flag('scene:' + scene)) { sagaCheck(); setTimeout(() => sagaScene(scene), 350); return; }
   }
   if (evt === 'npc') setFlag(data);
@@ -16192,7 +16195,7 @@ drinkPotion = function (char) {
 const _ajPotion = actPotion;
 actPotion = function () {
   const c = getCombat(); const me = pcTurnEntity();
-  if (c && me && !c.entities.some(e => e.team === 'party' && e.down && dist(e, me) <= 1)) {
+  if (c && me && !c.entities.some(e => e.team === 'party' && e.down && !e.dead && dist(e, me) <= 1)) {
     const hurt = c.entities.filter(e => e.team === 'party' && e !== me && !e.down && e.hp < e.maxHp / 2 && dist(e, me) <= 1 && charOf(e)?.merc && e.hp / e.maxHp < me.hp / me.maxHp).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
     if (hurt) { hurt.down = true; const r = _ajPotion.apply(this, arguments); if (hurt.hp > 0) hurt.down = false; return r; }
   }
@@ -20825,7 +20828,7 @@ closeModal = function (sel) {
 };
 
 // versões diferentes na mesma sala quebram as regras novas: o convidado é avisado para recarregar
-const UC_BUILD = '2026-12-15.6';
+const UC_BUILD = '2026-12-15.7';
 const _ucSnap3 = mpSnapshot;
 mpSnapshot = function () { const s = _ucSnap3.apply(this, arguments); if (s && typeof s === 'object') s.build = UC_BUILD; return s; };
 const _ucApply3 = mpApply;
