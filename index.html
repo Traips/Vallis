@@ -1352,6 +1352,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--rubrica); }
 @media (max-width: 600px) { .npc-portrait { width: 112px; height: 128px; } .npc-name { font-size: 1.35rem; } }
 .scene-canvas-wrapper { width: auto; height: auto; overflow: hidden; }
 .combat-actions .combat-btn { font-size: 0.85rem; font-family: var(--fonte-titulo); }
+#panel-scene > #scene-content { clip-path: inset(0 0 7px 0); }
 
 /* ============================================================
    CAMADA v3 — interface simplificada, páginas ilustradas,
@@ -5760,8 +5761,8 @@ function openForge() {
   const wp = FORGE_PRICES.weapon[wl], ap = armor ? FORGE_PRICES.armor[al] : null;
   showGenericModal('A Forja de Thora', `<div class="list-modal">
     <p class="drop-cap">"Aço bom não se compra — se faz", diz Thora, limpando o suor da testa.</p>
-    ${w.name !== 'Punhos' ? `<button type="button" class="shop-row" data-forge="weapon" ${wp && partyGold() >= wp ? '' : 'disabled'}><span class="item-icon">${itemIcon('weapon')}</span><span class="shop-txt"><span class="shop-name">Afiar ${esc(w.name)} (+${wl} → +${wl + 1})</span><span class="shop-desc">+1 para acertar e no dano.</span></span><span class="shop-price">${wp ? wp : 'máx.'}</span></button>` : ''}
-    ${armor ? `<button type="button" class="shop-row" data-forge="armor" ${ap && partyGold() >= ap ? '' : 'disabled'}><span class="item-icon">${itemIcon('armor')}</span><span class="shop-txt"><span class="shop-name">Reforçar ${esc(armor.name)} (+${al} → +${al + 1})</span><span class="shop-desc">+1 na Defesa (CA).</span></span><span class="shop-price">${ap ? ap : 'máx.'}</span></button>` : '<p class="scene-hint">Sem armadura para reforçar. Compre uma no Mercado.</p>'}
+    ${w.name !== 'Punhos' ? `<button type="button" class="shop-row" data-forge="weapon" ${wp && partyGold() >= wp ? '' : 'disabled'}><span class="item-icon">${itemIcon('weapon', w.name)}</span><span class="shop-txt"><span class="shop-name">Afiar ${esc(w.name)} (+${wl} → +${wl + 1})</span><span class="shop-desc">+1 para acertar e no dano.</span></span><span class="shop-price">${wp ? wp : 'máx.'}</span></button>` : ''}
+    ${armor ? `<button type="button" class="shop-row" data-forge="armor" ${ap && partyGold() >= ap ? '' : 'disabled'}><span class="item-icon">${itemIcon('armor', armor.name)}</span><span class="shop-txt"><span class="shop-name">Reforçar ${esc(armor.name)} (+${al} → +${al + 1})</span><span class="shop-desc">+1 na Defesa (CA).</span></span><span class="shop-price">${ap ? ap : 'máx.'}</span></button>` : '<p class="scene-hint">Sem armadura para reforçar. Compre uma no Mercado.</p>'}
     <button type="button" class="btn btn-secondary" data-close-generic>Fechar</button></div>`);
 }
 function forgeUpgrade(kind) {
@@ -20837,7 +20838,7 @@ closeModal = function (sel) {
 };
 
 // versões diferentes na mesma sala quebram as regras novas: o convidado é avisado para recarregar
-const UC_BUILD = '2026-12-15.13';
+const UC_BUILD = '2026-12-15.14';
 const _ucSnap3 = mpSnapshot;
 mpSnapshot = function () { const s = _ucSnap3.apply(this, arguments); if (s && typeof s === 'object') s.build = UC_BUILD; return s; };
 const _ucApply3 = mpApply;
