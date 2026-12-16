@@ -2117,6 +2117,8 @@ body.mp-on .header-actions { gap: 4px; flex: none; }
 #cfg-turn { margin: 0.8rem 0; text-align: left; }
 .cfg-turn-l { display: block; margin: 0.4rem 0; }
 .cfg-turn-l input { display: block; width: 100%; margin-top: 0.2rem; padding: 0.45rem 0.6rem; font: inherit; background: #fffaf0; border: 1px solid #8a6a3a; border-radius: 4px; }
+/* abas fixas da ficha: fundo de pergaminho opaco para o conteúdo não aparecer por trás ao rolar */
+.sheet-tabs { background: var(--papel-textura), linear-gradient(#efdfba, #ead8ae); background-attachment: local; padding: 4px 6px 6px; margin-left: -6px; margin-right: -6px; box-shadow: 0 7px 8px -6px rgba(42,29,18,0.35); }
 </style>
 </head>
 <body>
@@ -20851,7 +20853,7 @@ closeModal = function (sel) {
 };
 
 // versões diferentes na mesma sala quebram as regras novas: o convidado é avisado para recarregar
-const UC_BUILD = '2026-12-15.15';
+const UC_BUILD = '2026-12-15.16';
 const _ucSnap3 = mpSnapshot;
 mpSnapshot = function () { const s = _ucSnap3.apply(this, arguments); if (s && typeof s === 'object') s.build = UC_BUILD; return s; };
 const _ucApply3 = mpApply;
